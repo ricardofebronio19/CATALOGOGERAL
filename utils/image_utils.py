@@ -10,20 +10,53 @@ from werkzeug.utils import secure_filename
 from core_utils import allowed_file
 
 
+def _extension_from_url(url: str) -> str | None:
+    """Extrai a extensão de um arquivo de imagem a partir da URL."""
+    try:
+        parsed = urlparse(url)
+        filename = os.path.basename(parsed.path) or ""
+        if not filename or "." not in filename:
+            return None
+        ext = os.path.splitext(filename)[1].lower().lstrip(".")
+        return ext or None
+    except Exception:
+        return None
+
+
 def _extension_from_content_type(ct: str | None) -> str | None:
     if not ct:
         return None
-    ext = mimetypes.guess_extension(ct.split(";")[0].strip())
+
+    normalized = ct.split(";")[0].strip().lower()
+    if normalized in {"application/octet-stream", "application/binary", "binary/octet-stream"}:
+        return None
+
+    ext = mimetypes.guess_extension(normalized)
     if ext:
         return ext.lstrip(".")
     # Fallback common mappings
-    if ct.startswith("image/jpeg"):
+    if normalized.startswith("image/jpeg"):
         return "jpg"
-    if ct.startswith("image/png"):
+    if normalized.startswith("image/png"):
         return "png"
-    if ct.startswith("image/gif"):
+    if normalized.startswith("image/gif"):
         return "gif"
-    if ct.startswith("image/webp"):
+    if normalized.startswith("image/webp"):
+        return "webp"
+    return None
+
+
+def _extension_from_magic_bytes(data: bytes) -> str | None:
+    """Detecta a extensão de uma imagem a partir dos bytes iniciais do arquivo."""
+    if not data:
+        return None
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if data.startswith(b"RIFF") and len(data) >= 12 and data[8:12] == b"WEBP":
         return "webp"
     return None
 
@@ -38,8 +71,21 @@ def download_image_from_url(url: str, dest_dir: str, product_code: str | None = 
         if resp.status_code != 200:
             return None
 
-        # Tenta inferir a extensão a partir da URL primeiro, depois do content-type
+        # Tenta inferir a extensão a partir da URL, do content-type e, por último,
+        # pela assinatura dos bytes iniciais. Muitos serviços retornam 'application/octet-stream'
+        # ou URLs sem extensão e ainda assim entregam um arquivo de imagem válido.
         ext = _extension_from_url(url) or _extension_from_content_type(resp.headers.get("content-type"))
+
+        content = b""
+        for chunk in resp.iter_content(chunk_size=8192):
+            if chunk:
+                content += chunk
+                if len(content) >= 8192:
+                    break
+
+        if not ext:
+            ext = _extension_from_magic_bytes(content)
+
         if not ext:
             return None
 
@@ -58,6 +104,7 @@ def download_image_from_url(url: str, dest_dir: str, product_code: str | None = 
         dest_path = os.path.join(dest_dir, filename)
 
         with open(dest_path, "wb") as fh:
+            fh.write(content)
             for chunk in resp.iter_content(chunk_size=8192):
                 if chunk:
                     fh.write(chunk)

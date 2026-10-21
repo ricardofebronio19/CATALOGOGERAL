@@ -9,7 +9,7 @@
 ; --- Valores Padrão (para compilação manual/IDE) ---
 ; Se as variáveis não forem passadas pela linha de comando, use estes valores.
 #ifndef MyAppVersion
-  #define MyAppVersion "2.2.8"
+  #define MyAppVersion "2.3.1"
 #endif
 #ifndef MyExeName
   #define MyExeName "CatalogoDePecas.exe"

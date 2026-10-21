@@ -49,12 +49,26 @@ def _is_code_like_term(text: str) -> bool:
 
 
 def _normalize_for_search(text: str) -> str:
-    """Remove acentos, pontuações comuns e converte para minúsculas para busca."""
+    """Remove acentos, cedilha e pontuações comuns para comparação de busca."""
     if not text:
         return ""
-    nfkd_form = unicodedata.normalize("NFD", text.lower())
+
+    text = str(text).casefold()
+    nfkd_form = unicodedata.normalize("NFD", text)
     text = "".join([c for c in nfkd_form if not unicodedata.combining(c)])
-    return text.replace(".", "").replace("-", "").replace(",", "").replace("/", "").replace(" ", "")
+    text = text.translate(
+        str.maketrans({
+            "ß": "ss",
+            "æ": "ae",
+            "œ": "oe",
+            "ø": "o",
+            "đ": "d",
+            "ł": "l",
+            "þ": "th",
+            "ð": "d",
+        })
+    )
+    return "".join(ch for ch in text if ch.isalnum())
 
 
 def _normalize_code_for_search(text):
@@ -150,14 +164,20 @@ def _build_search_query(
                 query = query.filter(
                     db.or_(
                         Produto.nome.ilike(f"%{palavra}%"),
+                        _apply_db_normalization(Produto.nome).contains(palavra_normalizada),
                         Produto.codigo.ilike(f"%{palavra}%"),
                         _apply_code_normalization(Produto.codigo).contains(
                             palavra_codigo_normalizada
                         ),
+                        _apply_db_normalization(Produto.codigo).contains(palavra_normalizada),
                         Produto.fornecedor.ilike(f"%{palavra}%"),
+                        _apply_db_normalization(Produto.fornecedor).contains(palavra_normalizada),
                         Aplicacao.veiculo.ilike(f"%{palavra}%"),
+                        _apply_db_normalization(Aplicacao.veiculo).contains(palavra_normalizada),
                         Aplicacao.motor.ilike(f"%{palavra}%"),
+                        _apply_db_normalization(Aplicacao.motor).contains(palavra_normalizada),
                         Aplicacao.conf_mtr.ilike(f"%{palavra}%"),
+                        _apply_db_normalization(Aplicacao.conf_mtr).contains(palavra_normalizada),
                         # Busca normal em conversões
                         Produto.conversoes.ilike(f"%{palavra}%"),
                         # Busca normalizada geral em conversões
@@ -234,9 +254,13 @@ def _build_search_query(
             # comparação normalizada (sem acentos).
             pass
         else:
-            # A busca com `ilike` é geralmente suficiente para a maioria dos casos
-            # e funciona bem com a normalização de caracteres do SQLite.
-            query = query.filter(Aplicacao.montadora.ilike(f"%{montadora}%"))
+            montadora_normalizada = _normalize_for_search(montadora)
+            query = query.filter(
+                db.or_(
+                    Aplicacao.montadora.ilike(f"%{montadora}%"),
+                    _apply_db_normalization(Aplicacao.montadora).contains(montadora_normalizada),
+                )
+            )
 
     if aplicacao_termo:
         # Para evitar matches parciais (ex: A1 em A10), usamos uma busca mais específica
@@ -562,7 +586,10 @@ def _build_fts_query(termo: str, _allow_repair: bool = True):
             fts_results = valid_fts_results if valid_fts_results else fts_results
         
         if not fts_results:
-            return Produto.query.filter(False)  # Query vazia se nenhum resultado
+            # Se o FTS não retornou resultados, não devemos bloquear a busca;
+            # em vez disso, seguimos para a busca tradicional em SQL, que faz a
+            # comparação normalizada sem acentos/cedilha.
+            return None
         
         # Extrai IDs dos produtos encontrados
         produto_ids = [result['produto_id'] for result in fts_results]

@@ -3,9 +3,44 @@
 {% block title %}Configurações{% endblock %}
 
 {% block content %}
-<header>
-    <h1>Configurações do Sistema</h1>
+<header class="config-page-header">
+    <div>
+        <h1>Configurações do Sistema</h1>
+        <p class="config-header-subtitle">Personalize o visual do catálogo e os recursos do sistema.</p>
+    </div>
+    <button type="button" id="toggle-live-preview" class="button config-live-preview-toggle">👁️ Prévia ao vivo</button>
 </header>
+
+<div class="config-category-cards" aria-label="Categorias de configuração">
+    <button type="button" class="config-category-card" data-target="#aparecia-section">
+        <span class="config-category-icon">🎨</span>
+        <span class="config-category-text">
+            <strong>Aparência</strong>
+            <small>Cores e fontes</small>
+        </span>
+    </button>
+    <button type="button" class="config-category-card" data-target="#importacao-section">
+        <span class="config-category-icon">📦</span>
+        <span class="config-category-text">
+            <strong>Importação</strong>
+            <small>CSV e dados</small>
+        </span>
+    </button>
+    <button type="button" class="config-category-card" data-target="#marcas-section">
+        <span class="config-category-icon">🏭</span>
+        <span class="config-category-text">
+            <strong>Marcas</strong>
+            <small>Ícones e logos</small>
+        </span>
+    </button>
+    <button type="button" class="config-category-card" data-target="#backup-section">
+        <span class="config-category-icon">💾</span>
+        <span class="config-category-text">
+            <strong>Backup</strong>
+            <small>Segurança e restauração</small>
+        </span>
+    </button>
+</div>
 
 {%- if config is not defined -%}
     {%- set config = config_aparencia -%}
@@ -13,10 +48,10 @@
 
 <div class="config-container">
     <div class="config-grid">
-        <!-- Coluna 1: Aparência e Funcionalidades -->
+        <!-- Coluna 1: Aparência -->
         <div class="config-column">
             <!-- Seção de Aparência -->
-            <div class="config-section">
+            <div class="config-section" id="aparecia-section">
                 <h2>🎨 Aparência</h2>
                 <form action="{{ url_for('admin.configuracoes') }}" method="POST" enctype="multipart/form-data" class="search-section">
                     <div class="search-field">
@@ -52,6 +87,17 @@
 
                     <div class="config-subsection">
                         <h3 class="config-subsection-title">🧱 Estilo da Interface</h3>
+
+                        <div class="search-field">
+                            <label for="tema">Tema visual:</label>
+                            <select id="tema" name="tema">
+                                <option value="padrao" {% if config.tema|default('padrao') == 'padrao' %}selected{% endif %}>Padrão</option>
+                                <option value="natal" {% if config.tema == 'natal' %}selected{% endif %}>Tema de Natal</option>
+                                <option value="independencia" {% if config.tema == 'independencia' %}selected{% endif %}>Tema da Independência</option>
+                                <option value="corporativo" {% if config.tema == 'corporativo' %}selected{% endif %}>Tema Corporativo / Autopeças</option>
+                            </select>
+                            <small class="config-help-text">Altera a identidade visual do sistema em toda a interface.</small>
+                        </div>
 
                         <div class="search-field">
                             <label for="interface_font_family">Fonte da Interface:</label>
@@ -211,29 +257,12 @@
                 </form>
             </div>
 
-            <!-- Seção de Funcionalidades -->
-            <div class="config-section">
-                <h2>⚙️ Funcionalidades</h2>
-                <form action="{{ url_for('admin.configuracoes') }}" method="POST" class="search-section">
-                    <!-- Pesquisa externa removida permanentemente -->
-                    {# <div class="search-field">
-                        <label for="pesquisa_externa_ativa" style="display: flex; align-items: center; gap: 10px;">
-                            <input type="checkbox" id="pesquisa_externa_ativa" name="pesquisa_externa_ativa" value="1" {% if config.pesquisa_externa_ativa %}checked{% endif %}>
-                            <span>Ativar botão de pesquisa externa na internet</span>
-                        </label>
-                        <small style="display: block; margin-top: 5px; color: #666;">
-                            Quando ativo, será exibido um botão na página inicial para buscar informações de peças na internet usando código e marca do produto.
-                        </small>
-                    </div> #}
-                    <button type="submit" class="button">Salvar Funcionalidades</button>
-                </form>
-            </div>
         </div>
 
         <!-- Coluna 2: Importação e Ícones -->
         <div class="config-column">
             <!-- Seção de Importação -->
-            <div class="config-section">
+            <div class="config-section" id="importacao-section">
                 <h2>📂 Importar Dados</h2>
                 <form action="{{ url_for('admin.tarefa_importar_csv') }}" method="POST" enctype="multipart/form-data">
                     <div class="search-field">
@@ -245,7 +274,7 @@
             </div>
 
             <!-- Seção de Ícones das Montadoras -->
-            <div class="config-section">
+            <div class="config-section" id="marcas-section">
                 <h2>🏭 Ícones das Montadoras</h2>
                 <form id="montadora-icon-form" action="{{ url_for('admin.configuracoes') }}" method="POST" enctype="multipart/form-data" class="search-section">
                     <p>Selecione uma montadora e envie um ícone personalizado (PNG/JPG/WebP). Se não houver ícone, será usado o padrão em <code>static/images/logos/</code>.</p>
@@ -281,7 +310,7 @@
         <!-- Coluna 3: Backup e Restauração -->
         <div class="config-column">
             <!-- Seção de Backup e Restauração -->
-            <div class="config-section config-section-full">
+            <div class="config-section config-section-full" id="backup-section">
                 <h2>💾 Backup e Restauração</h2>
                 <div class="backup-restore-container">
                     <div class="backup-section">
@@ -362,9 +391,119 @@ function showCatalogLoading(event) {
 }
 </script>
 
+<div id="live-preview-panel" class="config-live-preview-panel" aria-live="polite">
+    <div class="config-live-preview-header">
+        <strong>Prévia ao vivo</strong>
+        <button type="button" id="close-live-preview" aria-label="Fechar prévia">×</button>
+    </div>
+    <div class="config-live-preview-window">
+        <div class="config-live-preview-topbar">
+            <span class="preview-dot red"></span>
+            <span class="preview-dot yellow"></span>
+            <span class="preview-dot green"></span>
+        </div>
+        <div class="config-live-preview-nav">
+            <span class="preview-pill active">Catálogo</span>
+            <span class="preview-pill">Busca</span>
+            <span class="preview-pill">Config.</span>
+        </div>
+        <div class="config-live-preview-body">
+            <aside class="preview-sidebar">
+                <div class="preview-item"></div>
+                <div class="preview-item short"></div>
+                <div class="preview-item"></div>
+            </aside>
+            <main class="preview-main">
+                <div class="preview-card large"></div>
+                <div class="preview-cards-row">
+                    <div class="preview-card"></div>
+                    <div class="preview-card"></div>
+                </div>
+            </main>
+        </div>
+    </div>
 </div>
 
 <style>
+    .config-page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 18px;
+    }
+
+    .config-page-header h1 {
+        margin: 0;
+    }
+
+    .config-header-subtitle {
+        margin: 6px 0 0;
+        color: #475569;
+        font-size: 0.95rem;
+    }
+
+    .config-live-preview-toggle {
+        white-space: nowrap;
+        background: linear-gradient(135deg, var(--cor-principal, #ff6600), #0f172a);
+        border: none;
+        box-shadow: 0 12px 22px rgba(15,23,42,0.12);
+    }
+
+    .config-category-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 14px;
+        margin: 0 0 22px;
+    }
+
+    .config-category-card {
+        appearance: none;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        border-radius: 16px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,250,252,0.96));
+        padding: 16px 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-align: left;
+        cursor: pointer;
+        box-shadow: 0 12px 24px rgba(15,23,42,0.05);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .config-category-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 18px 32px rgba(15,23,42,0.08);
+        border-color: rgba(255, 102, 0, 0.35);
+    }
+
+    .config-category-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: rgba(255, 102, 0, 0.10);
+        font-size: 1.2rem;
+    }
+
+    .config-category-text {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .config-category-text strong {
+        color: #0f172a;
+        font-size: 0.95rem;
+    }
+
+    .config-category-text small {
+        color: #64748b;
+        margin-top: 2px;
+    }
+
     .config-container {
         max-width: 100%;
         margin: 0 auto;
@@ -385,17 +524,17 @@ function showCatalogLoading(event) {
     }
     
     .config-section {
-        padding: 22px;
-        border: 1px solid #e2e8f0;
-        border-radius: 18px;
-        background-color: #f8fafc;
-        box-shadow: 0 16px 34px rgba(15,23,42,0.06);
+        padding: 24px 22px 20px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 20px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,250,252,0.96));
+        box-shadow: 0 14px 30px rgba(15,23,42,0.08);
         transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     
     .config-section:hover {
         transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        box-shadow: 0 18px 32px rgba(15,23,42,0.10);
     }
     
     .config-section-full {
@@ -404,13 +543,25 @@ function showCatalogLoading(event) {
     
     .config-section h2 {
         margin-top: 0;
-        border-bottom: 2px solid var(--cor-principal, #ff6600);
-        padding-bottom: 10px;
-        margin-bottom: 20px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+        padding-bottom: 12px;
+        margin-bottom: 18px;
         font-size: 1.2em;
         display: flex;
         align-items: center;
         gap: 8px;
+        color: #0f172a;
+        letter-spacing: 0.01em;
+    }
+
+    .config-section h2::before {
+        content: "";
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--cor-principal, #ff6600);
+        box-shadow: 0 0 0 6px rgba(255, 102, 0, 0.12);
     }
 
     .layout-config-card {
@@ -542,14 +693,18 @@ function showCatalogLoading(event) {
     }
 
     .config-subsection {
-        border-top: 1px solid #e9ecef;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        background: rgba(255,255,255,0.7);
+        border-radius: 14px;
         margin: 20px 0;
-        padding-top: 20px;
+        padding: 16px 16px 2px;
     }
 
     .config-subsection-title {
         margin: 0 0 15px 0;
-        color: #495057;
+        color: #1e293b;
+        font-size: 1rem;
+        font-weight: 700;
     }
 
     .config-range-row {
@@ -559,8 +714,168 @@ function showCatalogLoading(event) {
     }
 
     .config-help-text {
-        color: #666;
-        font-size: 0.9em;
+        color: #475569;
+        font-size: 0.88em;
+        display: block;
+        margin-top: 6px;
+    }
+
+    .config-live-preview-panel {
+        position: fixed;
+        right: 24px;
+        bottom: 24px;
+        width: min(340px, calc(100vw - 28px));
+        background: rgba(15, 23, 42, 0.96);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 18px;
+        box-shadow: 0 24px 56px rgba(15,23,42,0.28);
+        transform: translateX(calc(100% + 26px));
+        opacity: 0;
+        visibility: hidden;
+        transition: transform 0.25s ease, opacity 0.25s ease, visibility 0.25s ease;
+        z-index: 1200;
+    }
+
+    .config-live-preview-panel.is-open {
+        transform: translateX(0);
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .config-live-preview-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 14px;
+        color: #fff;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .config-live-preview-header button {
+        background: transparent;
+        border: none;
+        color: #fff;
+        font-size: 1.4rem;
+        cursor: pointer;
+        padding: 0;
+    }
+
+    .config-live-preview-window {
+        padding: 12px;
+    }
+
+    .config-live-preview-topbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 0 12px;
+    }
+
+    .preview-dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+    }
+
+    .preview-dot.red { background: #ff5f57; }
+    .preview-dot.yellow { background: #febc2e; }
+    .preview-dot.green { background: #28c840; }
+
+    .config-live-preview-nav {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .preview-pill {
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(148,163,184,0.12);
+        color: #e2e8f0;
+        font-size: 0.7rem;
+    }
+
+    .preview-pill.active {
+        background: var(--cor-principal, #ff6600);
+        color: white;
+    }
+
+    .config-live-preview-body {
+        display: grid;
+        grid-template-columns: 88px 1fr;
+        gap: 10px;
+        min-height: 220px;
+    }
+
+    .preview-sidebar {
+        background: rgba(148,163,184,0.08);
+        border-radius: 12px;
+        padding: 10px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .preview-item {
+        height: 26px;
+        border-radius: 8px;
+        background: rgba(148,163,184,0.22);
+    }
+
+    .preview-item.short {
+        width: 52%;
+    }
+
+    .preview-main {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .preview-card {
+        border-radius: 12px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.08));
+        min-height: 62px;
+    }
+
+    .preview-card.large {
+        min-height: 100px;
+    }
+
+    .preview-cards-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .search-field {
+        margin-bottom: 16px;
+    }
+
+    .search-field label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 600;
+        color: #334155;
+    }
+
+    .search-field input,
+    .search-field select {
+        width: 100%;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        border-radius: 10px;
+        padding: 10px 12px;
+        background: rgba(255,255,255,0.9);
+        color: #0f172a;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .search-field input:focus,
+    .search-field select:focus {
+        outline: none;
+        border-color: rgba(255, 102, 0, 0.6);
+        box-shadow: 0 0 0 4px rgba(255, 102, 0, 0.08);
     }
 
     .config-help-spacing {
@@ -732,6 +1047,31 @@ function showCatalogLoading(event) {
         });
 
         // Script para atualização em tempo real da prévia de cores
+        const previewPanel = document.getElementById('live-preview-panel');
+        const togglePreviewBtn = document.getElementById('toggle-live-preview');
+        const closePreviewBtn = document.getElementById('close-live-preview');
+
+        if (togglePreviewBtn && previewPanel) {
+            togglePreviewBtn.addEventListener('click', function() {
+                previewPanel.classList.toggle('is-open');
+            });
+        }
+
+        if (closePreviewBtn && previewPanel) {
+            closePreviewBtn.addEventListener('click', function() {
+                previewPanel.classList.remove('is-open');
+            });
+        }
+
+        document.querySelectorAll('.config-category-card').forEach(function(card) {
+            card.addEventListener('click', function() {
+                const target = document.querySelector(this.dataset.target);
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+
         document.addEventListener('DOMContentLoaded', function() {
             const map = {
                 'cor_principal': 'preview-header',

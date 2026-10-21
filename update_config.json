@@ -1,6 +1,6 @@
 {
-  "latest_version": "2.2.8",
-  "download_url": "https://github.com/ricardofebronio19/CATALOGOGERAL/releases/download/v2.2.8/instalador_CatalogoDePecas_v2.2.8.exe",
-  "release_notes": "🚀 Catálogo de Peças v2.2.8\n✨ Corrige a comparação de versionamento para atualizações com prefixo v e sincroniza os metadados da release.\n🔧 Mantém o fluxo de atualização do catálogo consistente entre app, build e instalador.",
+  "latest_version": "2.3.1",
+  "download_url": "https://github.com/ricardofebronio19/CATALOGOGERAL/releases/download/v2.3.1/instalador_CatalogoDePecas_v2.3.1.exe",
+  "release_notes": "🚀 Catálogo de Peças v2.2.9\n✨ Ajustes de interface e temas visuais: natal, independência e corporativo.\n🎨 Página de configurações modernizada com cartões por categoria e prévia ao vivo.\n🧹 Remove itens vazios da interface e melhora a organização visual do sistema.",
   "size_mb": "42"
 }

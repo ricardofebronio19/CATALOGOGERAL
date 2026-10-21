@@ -1655,6 +1655,13 @@ def configuracoes():
         def form_value(name: str, default: Any) -> Any:
             return request.form.get(name, default) if name in request.form else default
 
+        allowed_themes = {"padrao", "natal", "independencia", "corporativo"}
+        if "tema" in request.form:
+            tema = (request.form.get("tema", "padrao") or "padrao").strip().lower()
+            config["tema"] = tema if tema in allowed_themes else config.get("tema", "padrao")
+        else:
+            config["tema"] = config.get("tema", "padrao")
+
         # Cor principal
         config["cor_principal"] = form_value("cor_principal", config.get("cor_principal", "#ff6600"))
         # Cores das colunas em Detalhes do Produto
@@ -1800,6 +1807,7 @@ def restaurar_cores_padrao():
     config["card_border_radius"] = 18
     config["card_shadow_intensity"] = "medium"
     config["results_sidebar_position"] = "right"
+    config["tema"] = "padrao"
     salvar_config_aparencia(config)
     flash("Cores e configurações de aparência restauradas para o padrão com sucesso!", "success")
     return redirect(url_for("admin.configuracoes"))
@@ -2060,6 +2068,32 @@ def tarefa_vincular_imagens():
     return redirect(url_for("admin.pagina_tarefas"))
 
 
+def _gerar_sql_dump_banco(db_path: str) -> str:
+    """Gera um dump SQL completo do banco, forçando o checkpoint do WAL antes do backup.
+
+    O SQLite em modo WAL pode manter transações recentes apenas no arquivo WAL até
+    que o checkpoint seja executado. Se o backup for gerado antes disso, o dump SQL
+    pode restaurar um estado antigo e ocultar as últimas alterações.
+    """
+    conn = sqlite3.connect(db_path)
+    backup_conn = None
+    try:
+        try:
+            conn.execute("PRAGMA wal_checkpoint(PASSIVE);")
+        except sqlite3.DatabaseError:
+            # Bancos sem WAL ou em estados incompatíveis devem continuar com o dump.
+            pass
+
+        conn.commit()
+        backup_conn = sqlite3.connect(":memory:")
+        conn.backup(backup_conn)
+        return "\n".join(backup_conn.iterdump())
+    finally:
+        if backup_conn is not None:
+            backup_conn.close()
+        conn.close()
+
+
 def _verificar_foreign_keys_banco(db_path):
     """Verifica integridade das foreign keys no banco de dados"""
     try:
@@ -2141,23 +2175,15 @@ def backup():
                         flash("Problemas de integridade detectados. Backup pode falhar.", "warning")
                 
                 print("[BACKUP] Fazendo dump do banco de dados...")
-                import sqlite3
 
                 try:
-                    # Tenta o método normal primeiro
-                    bck_conn = sqlite3.connect(":memory:")
-                    src_conn = sqlite3.connect(f"file:{source_db_path}?mode=ro", uri=True)
-                    src_conn.backup(bck_conn)
-                    db_dump = "\n".join(bck_conn.iterdump())
+                    db_dump = _gerar_sql_dump_banco(source_db_path)
                     zf.writestr("catalogo.db.sql", db_dump)
-                    src_conn.close()
-                    bck_conn.close()
                     print("[BACKUP] ✓ Dump SQL do banco concluído")
-                    
+
                 except sqlite3.OperationalError as e:
                     if "foreign key mismatch" in str(e):
                         print("[BACKUP] ⚠ Erro de foreign key no dump, tentando backup direto do arquivo...")
-                        # Se falhar, faz backup direto do arquivo .db
                         zf.write(source_db_path, "catalogo.db")
                         flash("Backup do arquivo de banco criado (SQL dump falhou devido a inconsistências)", "warning")
                         print("[BACKUP] ✓ Backup direto do arquivo .db concluído")

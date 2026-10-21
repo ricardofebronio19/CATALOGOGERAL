@@ -70,26 +70,48 @@ echo [2/4] Empacotando a aplicacao com PyInstaller (modo --onefile)...
 
 echo [2/4] Empacotando a aplicacao com PyInstaller (modo --onefile)...
 
-:: Detecta o Python a ser usado: preferimos .venv se existir, caso contrario usamos 'python' do PATH
+:: Detecta o Python a ser usado: preferimos .venv, depois executavel real do Python, depois launcher py -3 do Windows, depois 'python' do PATH
 set "PY_CMD=python"
+set "PY_ARGS="
 if exist ".venv\Scripts\python.exe" (
     ".venv\Scripts\python.exe" --version >nul 2>&1
     if errorlevel 1 (
         echo [AVISO] Ambiente virtual em .venv detectado, mas parece estar corrompido ou apontando para um local invalido.
-        echo         Usando 'python' do sistema como fallback.
+        echo         Tentando localizar outro interpretador Python.
     ) else (
         set "PY_CMD=.venv\Scripts\python.exe"
+        set "PY_ARGS="
     )
 )
 
-echo [INFO] Usando launcher Python: %PY_CMD%
+if "%PY_CMD%"=="python" (
+    if exist "%LOCALAPPDATA%\Programs\Python\Python310\python.exe" (
+        set "PY_CMD=%LOCALAPPDATA%\Programs\Python\Python310\python.exe"
+    )
+    if exist "C:\Program Files\Python310\python.exe" (
+        set "PY_CMD=C:\Program Files\Python310\python.exe"
+    )
+    if exist "C:\Users\%USERNAME%\AppData\Local\Programs\Python\Python310\python.exe" (
+        set "PY_CMD=C:\Users\%USERNAME%\AppData\Local\Programs\Python\Python310\python.exe"
+    )
+)
+
+if "%PY_CMD%"=="python" (
+    where py >nul 2>&1
+    if not errorlevel 1 (
+        set "PY_CMD=py"
+        set "PY_ARGS=-3"
+    )
+)
+
+echo [INFO] Usando launcher Python: %PY_CMD% %PY_ARGS%
 
 :: Verifica/instala PyInstaller se necessario
-%PY_CMD% -m pip show pyinstaller >nul 2>&1
+"%PY_CMD%" %PY_ARGS% -m pip show pyinstaller >nul 2>&1
 if errorlevel 1 (
     echo.
     echo [AVISO] PyInstaller nao encontrado no ambiente selecionado. Tentando instalar via pip...
-    %PY_CMD% -m pip install pyinstaller
+    "%PY_CMD%" %PY_ARGS% -m pip install pyinstaller
     if errorlevel 1 (
         echo [ERRO] Falha ao instalar PyInstaller. Instale manualmente e tente novamente.
         goto:end
@@ -101,7 +123,7 @@ set "INCLUDE_DB=%INCLUDE_DB%"
 set "PY_INSTALLER_ADDDATA=templates;templates;static;static"
 if "%INCLUDE_DB%"=="1" (
     echo [INFO] INCLUDE_DB=1 detectado. Tentando copiar o banco local para 'data/catalogo.db'...
-    "%PY_CMD%" scripts\copy_db.py || (
+    "%PY_CMD%" %PY_ARGS% scripts\copy_db.py || (
         echo [AVISO] Falha ao copiar o DB. Continuando sem incluir o DB.
     )
     if exist "data\catalogo.db" (
@@ -116,7 +138,7 @@ if "%INCLUDE_DB%"=="1" (
 :: Escreve version.json para ser empacotado junto ao executável (lido pelo app)
 echo {"version":"%APP_VERSION%"} > version.json
 
-call "%PY_CMD%" -m PyInstaller --noconfirm --onefile --windowed --name "CatalogoDePecas" --icon="%ICON_FILE%" --add-data "templates;templates" --add-data "static;static" --add-data "version.json;." %ENTRY_SCRIPT%
+call "%PY_CMD%" %PY_ARGS% -m PyInstaller --noconfirm --onefile --windowed --name "CatalogoDePecas" --icon="%ICON_FILE%" --add-data "templates;templates" --add-data "static;static" --add-data "version.json;." %ENTRY_SCRIPT%
 
 :: Verificação de erro do PyInstaller
 if errorlevel 1 (

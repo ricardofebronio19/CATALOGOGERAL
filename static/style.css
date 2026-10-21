@@ -422,11 +422,17 @@ main.container { padding-bottom: 30px; }
 .results-table-card-header {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     gap: 16px;
     padding: 16px 18px;
     border-bottom: 1px solid #e5e7eb;
     background: #f8fafc;
+}
+
+.results-table-card-title {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
 }
 
 .results-table-card-title h2 {
@@ -435,11 +441,18 @@ main.container { padding-bottom: 30px; }
     color: #0f172a;
 }
 
-.results-table-card-title span {
-    display: inline-block;
-    margin-top: 4px;
+.results-header-inline-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.results-height-label {
     font-size: 0.82rem;
     color: #64748b;
+    white-space: nowrap;
 }
 
 .results-table-card-header .results-scroll-control {
@@ -638,10 +651,45 @@ body.results-sidebar-bottom .results-sidebar-block {
     margin-bottom: 8px;
 }
 
+.search-results-page .detail-product-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 18px;
+    margin-top: 4px;
+}
+
+.search-results-page .detail-product-code {
+    color: #0f172a;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.search-results-page .detail-add-form--inline {
+    margin: 0;
+}
+
+.search-results-page .detail-cart-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    padding: 0;
+    border-radius: 10px;
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
 .search-results-page .detail-image-box {
     border-radius: 0 0 0 0;
     overflow: hidden;
     border-top: 1px solid #e5e7eb;
+    margin-top: 12px;
 }
 
 .search-results-page .detail-image {
@@ -906,7 +954,22 @@ body.results-sidebar-bottom .results-sidebar-block {
 .pagination-wrapper {
     padding-top: 14px;
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.pagination-wrapper .results-status-box {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+.pagination {
+    margin-top: 0;
 }
 
 .results-sidebar {
@@ -1094,18 +1157,50 @@ body.results-sidebar-bottom .results-sidebar-block {
 
 /* --- Estilos para Detalhes da Peça (novo) --- */
 .product-detail-header {
-    background-color: #f0f2f5; /* Cor cinza clara como na imagem */
-    border: 1px solid #ddd;
-    padding: 15px;
-    border-radius: 5px;
-    margin-bottom: 20px;
-    display: flex; /* Para alinhar código e descrição */
-    justify-content: space-between;
+    background: linear-gradient(135deg, #ffffff 0%, #f7f9fc 100%);
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+    padding: 22px 24px;
+    border-radius: 18px;
+    margin-bottom: 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(220px, 340px);
     align-items: center;
+    gap: 28px;
 }
 
 .product-detail-info {
-    flex-grow: 1;
+    flex-grow: 0;
+    justify-self: start;
+    width: 100%;
+    display: grid;
+    gap: 10px;
+}
+
+.product-detail-info p {
+    margin: 0;
+    color: #374151;
+    line-height: 1.5;
+}
+
+.product-detail-info strong {
+    color: #1f2937;
+}
+
+.product-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.product-actions form,
+.product-actions a,
+.product-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
 }
 
 /* Botão de copiar código */
@@ -1139,29 +1234,39 @@ body.results-sidebar-bottom .results-sidebar-block {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
-    margin-left: 20px;
+    justify-content: center;
+    gap: 12px;
+    margin-left: 0;
     min-width: 250px;
+    width: 100%;
+    max-width: 320px;
+    justify-self: center;
 }
 
 .main-image-container {
-    border: 1px solid #ddd;
-    padding: 5px;
-    border-radius: 5px;
-    background-color: #fff;
+    border: 1px solid #e2e8f0;
+    padding: 10px;
+    border-radius: 16px;
+    background: #ffffff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    width: 100%;
 }
 
 .product-detail-image { /* Imagem principal */
     width: 250px;
     height: 250px;
     object-fit: cover;
-    border-radius: 4px;
+    border-radius: 12px;
     transition: transform 0.3s ease;
     cursor: pointer;
     pointer-events: auto;
     user-select: none;
     position: relative;
     z-index: 1;
+    background: #f8fafc;
 }
 
 .product-detail-image:hover {
@@ -1186,13 +1291,23 @@ body.modal-open .product-detail-image {
 }
 .product-detail-header h2 {
     margin: 0;
-    color: #333;
-    font-size: 1.5em;
+    color: #111827;
+    font-size: clamp(1.5rem, 2vw, 2.1rem);
+    line-height: 1.2;
 }
 
 .product-detail-header span {
     font-weight: bold;
     color: var(--cor-principal, #ff6600);
+}
+
+.product-code {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fff3e7;
+    color: #b45309;
+    font-weight: 700;
 }
 
 .thumbnail-image {
@@ -1222,25 +1337,53 @@ body.modal-open .product-detail-image {
     border-radius: 4px;
     font-family: inherit; /* Usa a mesma fonte do resto da página */
 }
+
+.details-layout-container {
+    display: grid;
+    gap: 20px;
+    align-items: start;
+    grid-template-columns: minmax(220px, 0.28fr) minmax(0, 1fr) minmax(220px, 0.28fr);
+    margin-top: 8px;
+}
+
+.info-section-lateral {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+}
+
+.info-section-lateral h3 {
+    margin: 0;
+    padding: 14px 18px;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+    border-bottom: 1px solid #e5e7eb;
+    color: #1f2937;
+}
+
 .application-section {
     margin-top: 0;
-    border: 1px solid #ddd;
-    background-color: #eef2f6;
+    border: 1px solid #e5e7eb;
+    background-color: #ffffff;
     line-height: 1.5;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
 }
 
 .application-section h3 {
-    background-color: #e0e0e0;
-    padding: 12px 15px;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+    padding: 14px 18px;
     margin: 0;
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1px solid #e5e7eb;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
+    color: #1f2937;
+    font-size: 1.15rem;
 }
 
 /* Novo container para o layout de 3 colunas */
@@ -1422,6 +1565,16 @@ body.modal-open .product-detail-image {
     display: none !important;
 }
 
+.similar-row.filtered-match {
+    background-color: #fff3cd !important;
+    border-left: 3px solid #ffc107 !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 193, 7, 0.18);
+}
+
+.similar-row.filtered-hidden {
+    display: none !important;
+}
+
 /* Animação suave ao filtrar */
 .application-table .application-row {
     transition: all 0.25s ease !important;
@@ -1484,7 +1637,41 @@ body.modal-open .product-detail-image {
 
 /* Estilo para a seção de similares */
 .similar-section {
-    margin-top: 20px;
+    margin-top: 28px;
+    border-radius: 18px;
+    overflow: hidden;
+}
+
+.similar-section .application-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    background: #ffffff;
+}
+
+.similar-section .application-table th,
+.similar-section .application-table td {
+    padding: 10px 8px;
+    vertical-align: top;
+}
+
+.similar-section .application-table thead th {
+    background: #f8fafc;
+    color: #374151;
+    font-weight: 700;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.similar-section .application-table tbody tr:nth-child(even) {
+    background: #f9fafb;
+}
+
+.similar-section .application-table tbody tr:nth-child(odd) {
+    background: #ffffff;
+}
+
+.similar-section .application-table tbody tr:hover td {
+    background: #f3f6fb;
 }
 
 /* Seção de Observações com destaque vermelho */
@@ -1526,17 +1713,42 @@ body.modal-open .product-detail-image {
     color: #003d82;
 }
 
-/* Lista vertical compacta para Veículo / Ano / Motor nas colunas de similares */
+/* Lista vertical compacta para Veículo / Ano / Motor / Conf. Motor nas colunas de similares */
 .vertical-list { 
-    display: flex; 
-    flex-direction: column; 
-    gap: 2px; 
+    display: block; 
     position: relative; 
+    width: 100%; 
+    background: #fff; 
+    border: 1px solid #dfe3e8; 
+    border-collapse: collapse; 
+    box-sizing: border-box; 
+    overflow: visible; 
+    min-width: 0;
 }
 
 .vertical-list div { 
     line-height: 1.25; 
-    font-size: 0.95em; 
+    font-size: 0.9em; 
+    padding: 4px 6px; 
+    border-top: 1px solid #edf1f4; 
+    background: rgba(255,255,255,0.85);
+    min-height: 24px;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+.vertical-list div:first-child {
+    border-top: none;
+}
+
+.vertical-list div:nth-child(odd) {
+    background: #f8fafc;
+}
+
+.vertical-list div:nth-child(even) {
+    background: #ffffff;
 }
 
 /* Tooltip customizado (multi-line) usando elemento .custom-tooltip dentro de .vertical-list */
@@ -1564,6 +1776,9 @@ body.modal-open .product-detail-image {
 
 .vertical-list .custom-tooltip div { 
     padding: 2px 0; 
+    border-bottom: none;
+    background: transparent;
+    min-height: auto;
 }
 
 .more-apps { 
@@ -1572,7 +1787,7 @@ body.modal-open .product-detail-image {
     font-size: 0.9em; 
 }
 
-/* Larguras específicas para tabela de similares (7 colunas) */
+/* Larguras específicas para tabela de similares (8 colunas) */
 .similar-section .application-table th:nth-child(1),
 .similar-section .application-table td:nth-child(1) {
     width: 68px; /* Imagem (60px + padding) */
@@ -1607,6 +1822,11 @@ body.modal-open .product-detail-image {
 
 .similar-section .application-table th:nth-child(7),
 .similar-section .application-table td:nth-child(7) {
+    width: 15%; /* Conf. Motor */
+}
+
+.similar-section .application-table th:nth-child(8),
+.similar-section .application-table td:nth-child(8) {
     width: 120px; /* Ações */
     text-align: center;
 }
@@ -1625,6 +1845,7 @@ body.modal-open .product-detail-image {
     overflow: hidden;
     padding: 28px;
     box-sizing: border-box;
+    margin: 0 auto;
 }
 
 .image-modal[style*="display: flex"] {
@@ -1654,6 +1875,7 @@ body.modal-open .image-modal * {
     align-items: center;
     justify-content: center;
     width: min(90vw, 1100px);
+    max-width: calc(100vw - 120px);
     height: min(82vh, 820px);
     text-align: center;
     z-index: 10001;
@@ -1663,6 +1885,9 @@ body.modal-open .image-modal * {
     border-radius: 18px;
     box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.18), 0 30px 80px rgba(0, 0, 0, 0.7);
     overflow: hidden;
+    margin: 0 auto;
+    left: auto;
+    transform: none;
 }
 
 .modal-image {
@@ -2890,34 +3115,36 @@ mark {
 
 .related-product-card-suggestion {
     display: block;
-    padding: 10px;
+    padding: 8px;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
     background: #fff;
 }
 
 .related-product-main-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
 }
 
 .related-product-link-suggestion {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     text-decoration: none;
     color: inherit;
-    flex: 0 0 185px;
+    min-width: 0;
 }
 
 .related-product-image-suggestion {
-    width: 72px;
-    height: 52px;
+    width: 58px;
+    height: 46px;
     object-fit: cover;
     border-radius: 6px;
     border: 1px solid #e2e8f0;
     background: #fff;
+    flex-shrink: 0;
 }
 
 .related-product-info-suggestion span {
@@ -2932,30 +3159,95 @@ mark {
     overflow: hidden;
     flex: 1 1 auto;
     min-width: 0;
+    width: 100%;
+    display: flex;
+    align-items: stretch;
 }
 
 .related-product-applications-row {
     display: flex;
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
     flex: 1 1 auto;
     min-width: 0;
+    width: 100%;
 }
 
 .suggestion-applications-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9em;
+    border: 1px solid #e6e6e6;
     margin: 0;
+    table-layout: fixed;
 }
 
 .suggestion-applications-table th,
 .suggestion-applications-table td {
     padding: 8px 9px;
+    border: 1px solid #e9ecef;
+    text-align: left;
+    vertical-align: middle;
     font-size: 0.76rem;
     line-height: 1.2;
 }
 
 .suggestion-applications-table thead th {
-    background: #ef4444;
-    color: #fff;
+    background-color: #f9f9f9;
+    color: #555;
+    font-weight: bold;
+}
+
+.suggestion-applications-table th:nth-child(1),
+.suggestion-applications-table td:nth-child(1) {
+    width: 34%;
+}
+
+.suggestion-applications-table th:nth-child(2),
+.suggestion-applications-table td:nth-child(2) {
+    width: 18%;
+    text-align: center;
+}
+
+.suggestion-applications-table th:nth-child(3),
+.suggestion-applications-table td:nth-child(3) {
+    width: 24%;
+}
+
+.suggestion-applications-table th:nth-child(4),
+.suggestion-applications-table td:nth-child(4) {
+    width: 24%;
+}
+
+.suggestion-applications-table tbody td,
+.suggestion-applications-table thead th {
+    width: auto;
+}
+
+.suggestion-applications-table tbody tr:nth-child(even) {
+    background-color: #f8f9fa;
+}
+
+.suggestion-applications-table tbody tr:nth-child(odd) {
+    background-color: #ffffff;
+}
+
+.suggestion-applications-table tbody tr:hover {
+    background-color: #f0f8ff;
+}
+
+.suggestion-applications-table tbody tr.filtered-match {
+    background-color: #fff3cd !important;
+    border-left: 3px solid #ffc107;
+    box-shadow: inset 0 0 0 1px rgba(255, 193, 7, 0.18);
+}
+
+.suggestion-applications-table tbody tr.filtered-hidden {
+    display: none !important;
+}
+
+.suggestion-applications-table tbody tr {
+    transition: opacity 0.2s ease, background-color 0.2s ease;
 }
 
 .related-apps-more {

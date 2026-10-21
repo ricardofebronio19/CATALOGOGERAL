@@ -150,6 +150,7 @@ def carregar_config_aparencia():
             config.setdefault("card_border_radius", 18)
             config.setdefault("card_shadow_intensity", "medium")
             config.setdefault("results_sidebar_position", "right")
+            config.setdefault("tema", "padrao")
             return config
     except (FileNotFoundError, json.JSONDecodeError):
         # Retorna um dicionário padrão se o arquivo não existir ou ser inválido
@@ -172,6 +173,7 @@ def carregar_config_aparencia():
             "card_border_radius": 18,
             "card_shadow_intensity": "medium",
             "results_sidebar_position": "right",
+            "tema": "padrao",
             "results_layout": {
                 "columns": "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)",
                 "order": ["applications", "conversions", "details"]

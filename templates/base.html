@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='responsive.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='ux_enhancements.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='theme_presets.css') }}">
     
     <!-- Enhancements para versão desktop -->
     <link rel="stylesheet" href="{{ url_for('static', filename='gui_enhancements.css') }}">
@@ -105,7 +106,7 @@
     </style>
     {% block head %}{% endblock %}
 </head>
-<body class="results-sidebar-{{ config_aparencia.results_sidebar_position|default('right') }}">
+<body class="results-sidebar-{{ config_aparencia.results_sidebar_position|default('right') }} theme-{{ config_aparencia.tema|default('padrao') }}">
     <nav class="top-nav {% if endpoint == 'main.buscar' %}search-results-nav{% endif %}">
         <div class="nav-content-wrapper">
             <div class="nav-left">

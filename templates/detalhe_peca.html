@@ -66,7 +66,10 @@
         </div>
     </div>
 
-    <div class="details-layout-container" style="display: grid; gap: 20px; align-items: start; grid-template-columns: minmax(220px, 0.28fr) minmax(0, 1fr) minmax(220px, 0.28fr);">
+    {% set has_conversions_data = grouped_conversions and grouped_conversions|length > 0 %}
+    {% set has_applications_data = aplicacoes_agrupadas and aplicacoes_agrupadas|length > 0 %}
+    {% set has_side_detail_panels = has_conversions_data or (produto.medidas and produto.medidas.strip()) %}
+    <div class="details-layout-container{% if not has_side_detail_panels %} details-layout-container--full-width{% endif %}" style="display: grid; gap: 20px; align-items: start; grid-template-columns: minmax(220px, 0.28fr) minmax(0, 1fr) minmax(220px, 0.28fr);">
         <style>
             /* Cores personalizáveis vindas da configuração */
             :root {
@@ -122,6 +125,14 @@
             .application-section.detail-applications-section {
                 grid-column: 2;
             }
+            .details-layout-container--full-width {
+                grid-template-columns: 1fr !important;
+            }
+            .details-layout-container--full-width .application-section,
+            .details-layout-container--full-width .application-section.detail-applications-section {
+                grid-column: 1 / -1 !important;
+                width: 100% !important;
+            }
             .application-row.prioritized-vehicle {
                 background-color: #d4febf !important;
                 border-left: 4px solid #28a745 !important;
@@ -151,8 +162,6 @@
         {% set detail_layout_order = (config_aparencia.results_layout.order if config_aparencia.results_layout and config_aparencia.results_layout.order else ['conversions', 'applications', 'details']) %}
         {% set has_conversions_block = 'conversions' in detail_layout_order %}
         {% set has_applications_block = 'applications' in detail_layout_order %}
-        {% set has_conversions_data = grouped_conversions and grouped_conversions|length > 0 %}
-        {% set has_applications_data = aplicacoes_agrupadas and aplicacoes_agrupadas|length > 0 %}
         {% if has_conversions_data and not has_conversions_block %}
             <div class="info-section-lateral conversoes">
                 <h3>Conversões</h3>
@@ -412,10 +421,11 @@
                                             <th>Veículo</th>
                                             <th>Ano</th>
                                             <th>Motor</th>
+                                            <th>Conf. Motor</th>
                                             <th>Ações</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody id="similar-products-table-body">
                                         <!-- Similares Manuais -->
                                         {% for similar in produto.similares|sort(attribute='codigo') %}
                                             {% set app_data = [] %}
@@ -423,7 +433,8 @@
                                                 {% do app_data.append({
                                                     'veiculo': app.veiculo|default('', true)|trim,
                                                     'ano': app.ano|default('', true)|trim,
-                                                    'motor': app.motor|default('', true)|trim
+                                                    'motor': app.motor|default('', true)|trim,
+                                                    'conf_mtr': app.conf_mtr|default('', true)|trim
                                                 }) %}
                                             {% endfor %}
                                             {% set app_json = app_data|tojson %}
@@ -443,10 +454,12 @@
                                                 {% set veic_titles = [] %}
                                                 {% set anos_titles = [] %}
                                                 {% set motores_titles = [] %}
+                                                {% set conf_mtrs_titles = [] %}
                                                 {% for app in apps_sorted %}
                                                     {% if app.veiculo %}{% do veic_titles.append(app.veiculo) %}{% endif %}
                                                     {% if app.ano %}{% do anos_titles.append(app.ano) %}{% endif %}
                                                     {% if app.motor %}{% do motores_titles.append(app.motor) %}{% endif %}
+                                                    {% if app.conf_mtr %}{% do conf_mtrs_titles.append(app.conf_mtr) %}{% endif %}
                                                 {% endfor %}
 
                                                 <td>
@@ -498,12 +511,31 @@
                                                     {% else %}-{% endif %}
                                                 </td>
                                                 <td>
-                                                    <span class="badge badge-manual" style="margin-right:6px;">Manual</span>
-                                                    {% if is_admin %}
-                                                    <form action="{{ url_for('admin.remover_similar', produto_id=produto.id, similar_id=similar.id) }}" method="POST" style="display:inline;" class="remove-similar-form" data-url="{{ url_for('admin.remover_similar', produto_id=produto.id, similar_id=similar.id) }}">
-                                                        <button type="button" class="button remove-similar-action" style="background-color: #dc3545; padding:6px 8px; font-size:0.85em;">Remover</button>
-                                                    </form>
-                                                    {% endif %}
+                                                    {% if apps_sorted %}
+                                                        <div class="vertical-list">
+                                                            {% for app in apps_sorted[:4] %}
+                                                                <div>{{ app.conf_mtr or '' }}</div>
+                                                            {% endfor %}
+                                                            {% if apps_sorted|length > 4 %}
+                                                                <div class="more-apps">... e mais</div>
+                                                            {% endif %}
+                                                            <div class="custom-tooltip">
+                                                                {% for t in conf_mtrs_titles %}
+                                                                    <div>{{ t }}</div>
+                                                                {% endfor %}
+                                                            </div>
+                                                        </div>
+                                                    {% else %}-{% endif %}
+                                                </td>
+                                                <td>
+                                                    <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
+                                                        <span class="badge badge-manual" style="margin-right:0;">Manual</span>
+                                                        {% if is_admin %}
+                                                        <form action="{{ url_for('admin.remover_similar', produto_id=produto.id, similar_id=similar.id) }}" method="POST" style="display:inline;" class="remove-similar-form" data-url="{{ url_for('admin.remover_similar', produto_id=produto.id, similar_id=similar.id) }}">
+                                                            <button type="button" class="button remove-similar-action" style="background-color: #dc3545; padding:4px 8px; font-size:0.8em; min-width:72px;">Remover</button>
+                                                        </form>
+                                                        {% endif %}
+                                                    </div>
                                                 </td>
                                             </tr>
                                         {% endfor %}
@@ -515,7 +547,8 @@
                                                 {% do app_data.append({
                                                     'veiculo': app.veiculo|default('', true)|trim,
                                                     'ano': app.ano|default('', true)|trim,
-                                                    'motor': app.motor|default('', true)|trim
+                                                    'motor': app.motor|default('', true)|trim,
+                                                    'conf_mtr': app.conf_mtr|default('', true)|trim
                                                 }) %}
                                             {% endfor %}
                                             {% set app_json = app_data|tojson %}
@@ -535,10 +568,12 @@
                                                 {% set veic_titles_s = [] %}
                                                 {% set anos_titles_s = [] %}
                                                 {% set motores_titles_s = [] %}
+                                                {% set conf_mtrs_titles_s = [] %}
                                                 {% for app in apps_sorted_s %}
                                                     {% if app.veiculo %}{% do veic_titles_s.append(app.veiculo) %}{% endif %}
                                                     {% if app.ano %}{% do anos_titles_s.append(app.ano) %}{% endif %}
                                                     {% if app.motor %}{% do motores_titles_s.append(app.motor) %}{% endif %}
+                                                    {% if app.conf_mtr %}{% do conf_mtrs_titles_s.append(app.conf_mtr) %}{% endif %}
                                                 {% endfor %}
 
                                                 <td>
@@ -590,18 +625,37 @@
                                                     {% else %}-{% endif %}
                                                 </td>
                                                 <td>
-                                                    <span class="badge badge-auto" style="margin-right:6px;">Sugestão</span>
-                                                    {% if is_admin %}
-                                                    <!-- Para sugestões podemos persistir a remoção -> chama endpoint -->
-                                                    <form class="remove-similar-form" method="POST" data-suggestion="1" data-url="{{ url_for('admin.ignorar_sugestao', produto_id=produto.id, sugestao_id=sugestao.id) }}" style="display:inline;">
-                                                        <button type="button" class="button remove-similar-action" style="background-color: #dc3545; padding:6px 8px; font-size:0.85em;">Remover</button>
-                                                    </form>
-                                                    {% endif %}
+                                                    {% if apps_sorted_s %}
+                                                        <div class="vertical-list">
+                                                            {% for app in apps_sorted_s[:4] %}
+                                                                <div>{{ app.conf_mtr or '' }}</div>
+                                                            {% endfor %}
+                                                            {% if apps_sorted_s|length > 4 %}
+                                                                <div class="more-apps">... e mais</div>
+                                                            {% endif %}
+                                                            <div class="custom-tooltip">
+                                                                {% for t in conf_mtrs_titles_s %}
+                                                                    <div>{{ t }}</div>
+                                                                {% endfor %}
+                                                            </div>
+                                                        </div>
+                                                    {% else %}-{% endif %}
+                                                </td>
+                                                <td>
+                                                    <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
+                                                        <span class="badge badge-auto" style="margin-right:0;">Sugestão</span>
+                                                        {% if is_admin %}
+                                                        <!-- Para sugestões podemos persistir a remoção -> chama endpoint -->
+                                                        <form class="remove-similar-form" method="POST" data-suggestion="1" data-url="{{ url_for('admin.ignorar_sugestao', produto_id=produto.id, sugestao_id=sugestao.id) }}" style="display:inline;">
+                                                            <button type="button" class="button remove-similar-action" style="background-color: #dc3545; padding:4px 8px; font-size:0.8em; min-width:72px;">Remover</button>
+                                                        </form>
+                                                        {% endif %}
+                                                    </div>
                                                 </td>
                                             </tr>
                                         {% endfor %}
                                     </tbody>
-                                    <tbody id="no-similar-results-row" style="display: none;"><tr class="no-results-row"><td colspan="7">Nenhum produto similar encontrado para a aplicação selecionada.</td></tr></tbody>
+                                    <tbody id="no-similar-results-row" style="display: none;"><tr class="no-results-row"><td colspan="8">Nenhum produto similar encontrado para a aplicação selecionada.</td></tr></tbody>
                                 </table>
                             </div>
                     {% endif %}
@@ -1164,13 +1218,14 @@
                                  * Configura a lógica de filtragem de produtos similares ao clicar em uma aplicação.
                                  */
                                 function setupSimilarFiltering() {
-                                    const tableBody = document.getElementById('application-table-body');
+                                    const tableBody = document.getElementById('similar-products-table-body')
+                                        || document.querySelector('#similar-products-section .application-table > tbody:not(#no-similar-results-row)');
                                     const noResultsRow = document.getElementById('no-similar-results-row');
-                                    const clearFilterBtn = document.getElementById('clear-filter-btn');
+                                    const clearFilterBtn = document.getElementById('clear-similar-filter-btn') || document.getElementById('clear-filter-btn');
                                     const vehicleFilterInput = document.getElementById('similarVehicleFilterInput');
-                                    const clearVehicleFilterBtn = document.getElementById('clear-similar-filter-btn');
+                                    const clearVehicleFilterBtn = document.getElementById('clear-similar-filter-btn') || document.getElementById('clear-filter-btn');
 
-                                    if (!tableBody || !clearFilterBtn) return;
+                                    if (!tableBody || !vehicleFilterInput) return;
 
                                     function getSimilarRows() {
                                         return Array.from(document.querySelectorAll('.similar-row'));
@@ -1202,6 +1257,8 @@
                                                 });
                                             }
 
+                                            row.classList.toggle('filtered-match', matches);
+                                            row.classList.toggle('filtered-hidden', !matches);
                                             row.style.display = matches ? '' : 'none';
                                             if (matches) visibleCount++;
                                         });

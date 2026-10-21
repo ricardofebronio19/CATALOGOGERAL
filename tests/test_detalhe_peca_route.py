@@ -1,6 +1,7 @@
 import os
 import sys
 import tempfile
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
@@ -27,6 +28,33 @@ def test_detalhe_peca_aplica_scroll_no_bloco_conversoes():
 
     assert 'max-height: 320px' in css_content
     assert 'overflow-y: auto' in css_content
+
+
+def test_detalhe_peca_usa_largura_total_sem_medidas_ou_conversoes():
+    app = create_app()
+    app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+
+    with app.app_context():
+        inicializar_banco(app)
+
+        produto = Produto(
+            nome="Peça sem medidas",
+            codigo="SEM_MEDIDAS_001",
+            fornecedor="FORN",
+            grupo="GRUPO",
+            medidas="",
+            conversoes="",
+            observacoes="",
+        )
+        db.session.add(produto)
+        db.session.commit()
+        produto_id = produto.id
+
+    with app.test_client() as client:
+        response = client.get(f"/peca/{produto_id}")
+
+    assert response.status_code == 200
+    assert b'details-layout-container--full-width' in response.data
 
 
 def test_observacoes_with_url_are_rendered_as_links():
@@ -89,6 +117,83 @@ def test_observacoes_with_product_code_are_rendered_as_internal_links():
     assert response.status_code == 200
     assert f'href="/peca/{produto_relacionado_id}"'.encode() in response.data
     assert b">123456</a>" in response.data
+
+
+def test_detalhe_peca_renders_similar_filter_elements():
+    app = create_app()
+    app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+
+    with app.app_context():
+        inicializar_banco(app)
+
+        produto = Produto(
+            nome="Peça Principal",
+            codigo=f"PRINCIPAL_{uuid.uuid4().hex[:10]}",
+            fornecedor="FORN",
+            grupo="GRUPO",
+        )
+        similar = Produto(
+            nome="Peça Similar",
+            codigo=f"SIMILAR_{uuid.uuid4().hex[:10]}",
+            fornecedor="FORN",
+            grupo="GRUPO",
+        )
+        db.session.add_all([produto, similar])
+        db.session.flush()
+        produto.similares.append(similar)
+        db.session.commit()
+        produto_id = produto.id
+
+    with app.test_client() as client:
+        response = client.get(f"/peca/{produto_id}")
+
+    assert response.status_code == 200
+    assert b'id="similar-products-table-body"' in response.data
+    assert b"document.getElementById('similar-products-table-body')" in response.data
+    assert b'id="similarVehicleFilterInput"' in response.data
+
+
+def test_detalhe_peca_renders_conf_mtr_and_action_badges_for_similar_products():
+    app = create_app()
+    app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+
+    with app.app_context():
+        inicializar_banco(app)
+
+        produto = Produto(
+            nome="Peça Principal",
+            codigo=f"PRINCIPAL_{uuid.uuid4().hex[:10]}",
+            fornecedor="FORN",
+            grupo="GRUPO",
+        )
+        similar = Produto(
+            nome="Peça Similar",
+            codigo=f"SIMILAR_{uuid.uuid4().hex[:10]}",
+            fornecedor="FORN",
+            grupo="GRUPO",
+        )
+        db.session.add_all([produto, similar])
+        db.session.flush()
+        similar.aplicacoes.append(
+            Aplicacao(
+                veiculo="Civic",
+                ano="2020",
+                motor="1.8",
+                conf_mtr="Flex",
+                montadora="Honda",
+            )
+        )
+        produto.similares.append(similar)
+        db.session.commit()
+        produto_id = produto.id
+
+    with app.test_client() as client:
+        response = client.get(f"/peca/{produto_id}")
+
+    assert response.status_code == 200
+    assert b"Conf. Motor" in response.data
+    assert b"Manual" in response.data
+    assert b"Sugest\xc3\xa3o" in response.data
 
 
 def test_create_app_creates_missing_data_directory_before_writing_config(tmp_path):

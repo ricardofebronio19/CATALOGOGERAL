@@ -35,14 +35,6 @@
                     {% endfor %}
                 </ul>
             </div>
-            <div class="sidebar-footer">
-                <div class="footer-label">marcas cadastradas -----&gt;</div>
-                <div class="footer-logos">
-                    {% for logo_name in ['fiat.png','ford.png','honda.png','toyota.png','volkswagen.png','bmw.png','nissan.png'] %}
-                        <img src="{{ url_for('static', filename='images/logos/' ~ logo_name) }}" alt="{{ logo_name.split('.')[0] | capitalize }}" class="footer-logo">
-                    {% endfor %}
-                </div>
-            </div>
         </aside>
 
         <div class="main-content">
@@ -124,17 +116,6 @@
             </div>
             {% endif %}
 
-            <div class="homepage-brand-strip">
-                <div class="brand-strip-label">marcas cadastradas</div>
-                <div class="brand-strip-logos">
-                    {% for logo_name in ['fiat.png','ford.png','honda.png','toyota.png','volkswagen.png','bmw.png','nissan.png'] %}
-                        <img src="{{ url_for('static', filename='images/logos/' ~ logo_name) }}" alt="{{ logo_name.split('.')[0] | capitalize }}" class="brand-strip-logo">
-                    {% endfor %}
-                    <a href="https://wa.me/5566996178029" target="_blank" class="brand-strip-whatsapp" title="WhatsApp">
-                        <span>📞</span>
-                    </a>
-                </div>
-            </div>
         </div>
     </div>
 {% endblock %}

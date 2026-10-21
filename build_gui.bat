@@ -23,26 +23,46 @@ echo.
 
 pushd "%~dp0"
 
-:: Detecta Python
+:: Detecta Python: preferimos .venv, depois executavel real do Python, depois py -3 do Windows, depois python no PATH
 set "PY_CMD=python"
+set "PY_ARGS="
 if exist ".venv\Scripts\python.exe" (
     set "PY_CMD=.venv\Scripts\python.exe"
+    set "PY_ARGS="
+)
+if "%PY_CMD%"=="python" (
+    if exist "%LOCALAPPDATA%\Programs\Python\Python310\python.exe" (
+        set "PY_CMD=%LOCALAPPDATA%\Programs\Python\Python310\python.exe"
+    )
+    if exist "C:\Program Files\Python310\python.exe" (
+        set "PY_CMD=C:\Program Files\Python310\python.exe"
+    )
+    if exist "C:\Users\%USERNAME%\AppData\Local\Programs\Python\Python310\python.exe" (
+        set "PY_CMD=C:\Users\%USERNAME%\AppData\Local\Programs\Python\Python310\python.exe"
+    )
+)
+if "%PY_CMD%"=="python" (
+    where py >nul 2>&1
+    if not errorlevel 1 (
+        set "PY_CMD=py"
+        set "PY_ARGS=-3"
+    )
 )
 
-echo [INFO] Usando Python: %PY_CMD%
+echo [INFO] Usando Python: %PY_CMD% %PY_ARGS%
 
 :: Instala dependências de build se necessário
 echo [1/4] Verificando dependencias...
-"%PY_CMD%" -m pip show pywebview >nul 2>&1
+"%PY_CMD%" %PY_ARGS% -m pip show pywebview >nul 2>&1
 if errorlevel 1 (
     echo [INFO] Instalando pywebview...
-    "%PY_CMD%" -m pip install pywebview
+    "%PY_CMD%" %PY_ARGS% -m pip install pywebview
 )
 
-"%PY_CMD%" -m pip show pyinstaller >nul 2>&1
+"%PY_CMD%" %PY_ARGS% -m pip show pyinstaller >nul 2>&1
 if errorlevel 1 (
     echo [INFO] Instalando PyInstaller...
-    "%PY_CMD%" -m pip install pyinstaller
+    "%PY_CMD%" %PY_ARGS% -m pip install pyinstaller
 )
 
 :: Limpeza
@@ -64,14 +84,14 @@ set "PY_INSTALLER_ADDDATA=templates;templates;static;static;version.json;."
 set "INCLUDE_DB=%INCLUDE_DB%"
 if "%INCLUDE_DB%"=="1" (
     echo [INFO] INCLUDE_DB=1 detectado. Copiando banco de dados...
-    "%PY_CMD%" scripts\copy_db.py
+    "%PY_CMD%" %PY_ARGS% scripts\copy_db.py
     if exist "data\catalogo.db" (
         set "PY_INSTALLER_ADDDATA=%PY_INSTALLER_ADDDATA%;data;data"
     )
 )
 
 :: Chama PyInstaller com configurações otimizadas para GUI
-call "%PY_CMD%" -m PyInstaller --noconfirm ^
+call "%PY_CMD%" %PY_ARGS% -m PyInstaller --noconfirm ^
     --onefile ^
     --windowed ^
     --name "CatalogoDePecas" ^

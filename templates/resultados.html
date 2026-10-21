@@ -28,30 +28,28 @@
     <div class="search-results-page">
         <div class="results-top-layout">
             <section class="results-main-block">
-                <div class="results-summary results-summary-card">
-                    {% if pagination.total == 0 %}
+                {% if pagination.total == 0 %}
+                    <div class="results-summary results-summary-card">
                         <div class="empty-result-box">
                             <h4>⚠️ Nenhum resultado encontrado</h4>
                             <p>Verifique a ortografia, use termos mais gerais ou tente apenas o código.</p>
                         </div>
-                    {% else %}
-                        <div class="results-status-box">
-                           ✅ <strong>{{ pagination.total }}</strong> produtos encontrados.
-                        </div>
-                    {% endif %}
-                </div>
+                    </div>
+                {% endif %}
 
                 {% if pagination.items %}
                     <div class="results-table-card results-table-scroll-container">
                         <div class="results-table-card-header">
                             <div class="results-table-card-title">
                                 <h2>Resultados</h2>
-                                <span>Controle de altura da lista</span>
                             </div>
-                            <div class="results-scroll-control">
-                                <label for="resultsRowsBeforeScroll">Linhas antes da rolagem</label>
-                                <input type="number" id="resultsRowsBeforeScroll" min="1" max="100" step="1" inputmode="numeric" placeholder="10" value="">
-                                <small>Deixe em branco para usar 10 linhas.</small>
+                            <div class="results-header-inline-controls">
+                                <span class="results-height-label">Controle de altura da lista</span>
+                                <div class="results-scroll-control">
+                                    <label for="resultsRowsBeforeScroll">Linhas antes da rolagem</label>
+                                    <input type="number" id="resultsRowsBeforeScroll" min="1" max="100" step="1" inputmode="numeric" placeholder="10" value="">
+                                    <small>Deixe em branco para usar 10 linhas.</small>
+                                </div>
                             </div>
                         </div>
                         <table class="results-table">
@@ -79,6 +77,9 @@
                     </div>
 
                     <div class="pagination-wrapper">
+                        <div class="results-status-box">
+                            ✅ <strong>{{ pagination.total }}</strong> produtos encontrados.
+                        </div>
                         {{ render_pagination(pagination, endpoint or 'main.buscar', search_args) }}
                     </div>
                 {% endif %}
@@ -88,13 +89,20 @@
                 <div class="details-column">
                     <div class="detail-card" id="resultsDetailCard">
                         <div class="detail-card-header">
-                            <div>
-                                <span class="detail-badge">Informações técnicas</span>
-                                <h3>{{ selected_produto.nome if selected_produto else 'Selecione um produto' }}</h3>
-                            </div>
+                            <span class="detail-badge">Informações técnicas</span>
                         </div>
 
                         {% if selected_produto %}
+                            <div class="detail-product-row">
+                                <span class="detail-product-code">{{ selected_produto.codigo }}</span>
+                                {% if current_user.is_authenticated %}
+                                    <form method="POST" action="{{ url_for('main.adicionar_ao_carrinho') }}" class="detail-add-form detail-add-form--inline">
+                                        <input type="hidden" name="produto_id" value="{{ selected_produto.id }}">
+                                        <input type="hidden" name="quantidade" value="1">
+                                        <button type="submit" class="button button-accent detail-cart-button" aria-label="Adicionar ao carrinho" title="Adicionar ao carrinho">🛒</button>
+                                    </form>
+                                {% endif %}
+                            </div>
                             <div class="detail-image-box">
                                 <img src="{% if selected_produto.imagens %}{{ url_for('uploaded_file', filename=selected_produto.imagens[0].filename) }}{% else %}https://via.placeholder.com/360x260/eee/aaa?text=Sem+Imagem{% endif %}" alt="Imagem do produto" class="detail-image" id="resultsProductImage" style="cursor: zoom-in;">
                             </div>
@@ -151,13 +159,6 @@
                             </dl>
                             <div class="detail-actions">
                                 <a href="{{ url_for('main.detalhe_peca', id=selected_produto.id) }}" class="button button-primary" style="background-color: #0052cc;">Ver detalhes completos</a>
-                                {% if current_user.is_authenticated %}
-                                    <form method="POST" action="{{ url_for('main.adicionar_ao_carrinho') }}" class="detail-add-form">
-                                        <input type="hidden" name="produto_id" value="{{ selected_produto.id }}">
-                                        <input type="hidden" name="quantidade" value="1">
-                                        <button type="submit" class="button button-accent">Adicionar ao carrinho</button>
-                                    </form>
-                                {% endif %}
                             </div>
                         {% else %}
                             <p class="no-selection-text">Selecione um produto na lista para ver suas informações.</p>
@@ -303,8 +304,9 @@
                             <ul class="related-products-list" id="relatedProductsSuggestionsList">
                                 {% for related in related_products %}
                                     {% set related_apps = related_products_apps_sorted.get(related.id, related.aplicacoes) %}
+                                    {% set related_vehicles = related_apps | selectattr('veiculo') | map(attribute='veiculo') | list %}
                                     <li>
-                                        <div class="related-product-card related-product-card-suggestion">
+                                        <div class="related-product-card related-product-card-suggestion" data-all-vehicles="{{ related_vehicles | join(' ') }}">
                                             <div class="related-product-main-row">
                                                 <a href="{{ url_for('main.detalhe_peca', id=related.id) }}" class="related-product-link-suggestion">
                                                     <img src="{% if related.imagens %}{{ url_for('uploaded_file', filename=related.imagens[0].filename) }}{% else %}https://via.placeholder.com/80x60/eee/aaa?text=N/A{% endif %}" alt="{{ related.codigo }}" class="related-product-image-suggestion">
@@ -317,7 +319,7 @@
                                                 <div class="related-product-applications-row">
                                                     <div class="related-product-applications">
                                                         {% if related_apps %}
-                                                            <table class="conversions-table suggestion-applications-table">
+                                                            <table class="application-table suggestion-applications-table">
                                                                 <thead>
                                                                     <tr>
                                                                         <th>Veículo</th>
@@ -327,8 +329,8 @@
                                                                     </tr>
                                                                 </thead>
                                                                 <tbody>
-                                                                    {% for app in related_apps[:3] %}
-                                                                        <tr>
+                                                                    {% for app in related_apps %}
+                                                                        <tr class="suggestion-application-row" data-veiculo="{{ app.veiculo or '' }}" data-ano="{{ app.ano or '' }}" data-motor="{{ app.motor or '' }}" data-conf-mtr="{{ app.conf_mtr or '' }}">
                                                                             <td>{{ app.veiculo or 'N/A' }}</td>
                                                                             <td>{{ app.ano or 'N/A' }}</td>
                                                                             <td>{{ app.motor or 'N/A' }}</td>
@@ -337,8 +339,8 @@
                                                                     {% endfor %}
                                                                 </tbody>
                                                             </table>
-                                                            {% if related_apps|length > 3 %}
-                                                                <div class="related-apps-more">+{{ related_apps|length - 3 }} aplicação(ões)</div>
+                                                            {% if related_apps|length > 4 %}
+                                                                <div class="related-apps-more">+{{ related_apps|length - 4 }} aplicação(ões)</div>
                                                             {% endif %}
                                                         {% else %}
                                                             <span class="related-apps-empty">Sem aplicações cadastradas</span>
@@ -676,6 +678,10 @@ function setupRelatedProductsVehicleFilter() {
     if (!input || !list) return;
 
     function getCardVehicleText(card) {
+        if (card && card.dataset.allVehicles) {
+            return (card.dataset.allVehicles || '').trim();
+        }
+
         const rows = card.querySelectorAll('.suggestion-applications-table tbody tr');
         return Array.from(rows)
             .map(function(row) {
@@ -685,6 +691,17 @@ function setupRelatedProductsVehicleFilter() {
             .join(' ');
     }
 
+    function resetSuggestionTableRows(card) {
+        const rows = card.querySelectorAll('.suggestion-application-row');
+        rows.forEach(function(row, index) {
+            row.classList.remove('filtered-match', 'filtered-hidden');
+            const isVisibleByDefault = index < 4;
+            row.style.display = isVisibleByDefault ? '' : 'none';
+            row.style.opacity = isVisibleByDefault ? '1' : '0';
+            row.style.transition = 'opacity 0.2s ease';
+        });
+    }
+
     function applyFilter() {
         const term = normalizeTextFilter(input.value);
         const items = Array.from(list.querySelectorAll('li'));
@@ -692,10 +709,33 @@ function setupRelatedProductsVehicleFilter() {
 
         items.forEach(function(item) {
             const card = item.querySelector('.related-product-card');
-            const cardText = normalizeTextFilter(getCardVehicleText(card));
-            const matches = !term || cardText.includes(term);
-            item.style.display = matches ? '' : 'none';
-            if (matches) visibleCount++;
+            const rows = card ? card.querySelectorAll('.suggestion-application-row') : [];
+
+            if (!card) {
+                item.style.display = 'none';
+                return;
+            }
+
+            if (!term) {
+                resetSuggestionTableRows(card);
+                item.style.display = '';
+                visibleCount++;
+                return;
+            }
+
+            let matchesFound = false;
+            rows.forEach(function(row, index) {
+                const rowVehicle = normalizeTextFilter(row.dataset.veiculo || row.cells[0].textContent || '');
+                const isMatch = rowVehicle.includes(term);
+                row.classList.toggle('filtered-match', isMatch);
+                row.classList.toggle('filtered-hidden', !isMatch);
+                row.style.display = isMatch ? '' : 'none';
+                row.style.opacity = isMatch ? '1' : '0';
+                if (isMatch) matchesFound = true;
+            });
+
+            item.style.display = matchesFound ? '' : 'none';
+            if (matchesFound) visibleCount++;
         });
 
         if (clearBtn) {
