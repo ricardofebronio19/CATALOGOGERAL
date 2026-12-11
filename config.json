@@ -1,0 +1,30 @@
+{
+    "cor_principal": "#ff6600",
+    "logo_path": null,
+    "montadora_icons": {},
+    "pesquisa_externa_ativa": false,
+    "cor_coluna_conversoes": "#fff3cd",
+    "cor_coluna_medidas": "#d1ecf1",
+    "background_tipo": "cor",
+    "background_cor": "#ffffff",
+    "background_imagem": null,
+    "background_repeat": "no-repeat",
+    "background_position": "center center",
+    "background_size": "cover",
+    "background_opacity": 1.0,
+    "interface_font_family": "segoe",
+    "interface_font_size": 16,
+    "card_border_radius": 18,
+    "card_shadow_intensity": "medium",
+    "results_sidebar_position": "right",
+    "tema": "padrao",
+    "results_layout": {
+        "columns": "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)",
+        "order": [
+            "applications",
+            "conversions",
+            "details"
+        ]
+    },
+    "secret_key": "33f87072c4a3b7105a700ed07ba24facdd5d6f22e81b5b54"
+}

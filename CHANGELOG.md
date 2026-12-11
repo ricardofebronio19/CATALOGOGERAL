@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.4.0 - 2026-12-11
+
+### ✨ Novidades
+- Release 2.4.0 preparada para distribuição no GitHub.
+- Sincronização final do versionamento, metadata de atualização e artefatos de release.
+
+### 🛠️ Correções e Melhorias
+- Ajuste de compatibilidade de versões com prefixos `v` em atualização automática.
+- Preparação do pacote para distribuição e instalação oficial da versão 2.4.0.
+
 ## v2.2.8 - 2026-09-03
 
 ### ✨ Novidades

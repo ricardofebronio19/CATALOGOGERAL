@@ -346,6 +346,49 @@
 
             <div class="form-section-card">
                 <div class="section-header">
+                    <h3>Loja / Vendas</h3>
+                    <p class="section-help">Configure a disponibilidade e o preço para a loja interna.</p>
+                </div>
+                <div class="search-field form-full-width">
+                    <div class="three-col-grid">
+                        <div>
+                            <label for="preco_loja">Preço da loja</label>
+                            <input type="text" id="preco_loja" name="preco_loja" class="form-control" value="{{ '%.2f'|format(produto.preco_loja or 0) if produto.preco_loja is not none else '0.00' }}" placeholder="0,00">
+                        </div>
+                        <div>
+                            <label for="estoque_loja">Estoque</label>
+                            <input type="number" id="estoque_loja" name="estoque_loja" class="form-control" min="0" value="{{ produto.estoque_loja or 0 }}">
+                        </div>
+                        <div>
+                            <label>Disponibilidade</label>
+                            <div class="loja-toggle-stack" style="padding-top: 10px;">
+                                <label class="loja-inline-toggle" for="ativo_loja">
+                                    <input type="checkbox" id="ativo_loja" name="ativo_loja" {% if produto.ativo_loja %}checked{% endif %}>
+                                    <span>Disponível na loja</span>
+                                </label>
+                                {% if produto.ativo_loja %}
+                                <button type="submit" formaction="{{ url_for('admin.desativar_produto_loja') }}" class="button secondary-button" name="produto_id" value="{{ produto.id }}" formmethod="POST" style="margin-top: 8px; width: 100%;">Remover da loja</button>
+                                {% else %}
+                                <button type="submit" formaction="{{ url_for('admin.ativar_produto_loja') }}" class="button" name="produto_id" value="{{ produto.id }}" formmethod="POST" style="margin-top: 8px; width: 100%;">Adicionar à loja</button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="search-field form-full-width">
+                    <label for="descricao_loja">Descrição da loja</label>
+                    <textarea id="descricao_loja" name="descricao_loja" rows="4" placeholder="Descrição do produto para a loja interna">{{ produto.descricao_loja or '' }}</textarea>
+                </div>
+
+                <div class="search-field form-full-width">
+                    <label for="mercado_livre_url">URL do Mercado Livre</label>
+                    <input type="url" id="mercado_livre_url" name="mercado_livre_url" class="form-control" value="{{ produto.mercado_livre_url or '' }}" placeholder="https://...">
+                </div>
+            </div>
+
+            <div class="form-section-card">
+                <div class="section-header">
                     <h3>Imagens</h3>
                     <p class="section-help">As imagens ajudam muito na identificação visual da peça.</p>
                 </div>

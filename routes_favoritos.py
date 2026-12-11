@@ -247,7 +247,7 @@ def reordenar_itens():
         
         # Atualiza ordem dos itens
         for item_id, nova_ordem in novos_ordem:
-            item = ItemListaFavoritos.query.get(item_id)
+            item = db.session.get(ItemListaFavoritos, item_id)
             if item and item.lista_id == lista_id:
                 item.ordem = nova_ordem
         

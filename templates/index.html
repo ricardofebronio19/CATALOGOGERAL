@@ -55,19 +55,85 @@
                         </div>
                         <div class="homepage-search-field">
                             <label for="marca">MARCA</label>
-                            <input type="text" id="marca" name="marca" placeholder="Ex: Magneti Marelli" value="{{ request.args.get('marca', '') }}">
+                            <select id="marca" name="marca">
+                                <option value="">Todas as marcas</option>
+                                {% for marca in marcas_disponiveis %}
+                                    <option value="{{ marca }}" {% if request.args.get('marca', '') == marca %}selected{% endif %}>{{ marca }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
                         <div class="homepage-search-field">
                             <label for="montadora">MONTADORA</label>
-                            <input type="text" id="montadora" name="montadora" placeholder="Ex: Fiat" value="{{ request.args.get('montadora', '') }}">
+                            <select id="montadora" name="montadora">
+                                <option value="">Todas as montadoras</option>
+                                {% for montadora in montadoras_com_veiculos.keys() | sort %}
+                                    <option value="{{ montadora }}" {% if request.args.get('montadora', '') == montadora %}selected{% endif %}>{{ montadora }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
                         <div class="homepage-search-field">
                             <label for="aplicacao">VEÍCULO</label>
-                            <input type="text" id="aplicacao" name="aplicacao" placeholder="Ex: Palio 1.0" value="{{ request.args.get('aplicacao', '') }}">
+                            <select id="aplicacao" name="aplicacao">
+                                <option value="">Todos os veículos</option>
+                                {% for montadora, veiculos in montadoras_com_veiculos.items() %}
+                                    {% for veiculo in veiculos|sort %}
+                                        <option value="{{ veiculo }}" data-montadora="{{ montadora }}" {% if request.args.get('aplicacao', '') == veiculo and (not request.args.get('montadora') or request.args.get('montadora') == montadora) %}selected{% endif %}>{{ veiculo }}</option>
+                                    {% endfor %}
+                                {% endfor %}
+                            </select>
                         </div>
                         <div class="homepage-search-field homepage-full-width">
                             <label for="grupo">LINHA</label>
-                            <input type="text" id="grupo" name="grupo" placeholder="Ex: Suspensão" value="{{ request.args.get('grupo', '') }}">
+                            <select id="grupo" name="grupo">
+                                <option value="">Todas as linhas</option>
+                                {% for linha in linhas_disponiveis %}
+                                    <option value="{{ linha }}" {% if request.args.get('grupo', '') == linha %}selected{% endif %}>{{ linha }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="width: 100%; margin-top: 12px;">
+                        <button type="button" id="toggle-medidas-btn" class="button" style="background-color: #6c757d; display: flex; align-items: center; gap: 8px;">
+                            <span id="toggle-icon">▼</span>
+                            <span>Busca por medidas</span>
+                        </button>
+                    </div>
+
+                    <div id="medidas-search-section" style="display: none; width: 100%; margin-top: 12px; padding: 18px; background-color: #f8f9fa; border-radius: 8px; border: 2px solid #dee2e6;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+                            <div class="homepage-search-field" style="margin: 0; min-width: 0;">
+                                <label for="largura">LARGURA (mm)</label>
+                                <input type="text" id="largura" name="largura" placeholder="Ex: 50" value="{{ request.args.get('largura', '') }}">
+                            </div>
+                            <div class="homepage-search-field" style="margin: 0; min-width: 0;">
+                                <label for="altura">ALTURA (mm)</label>
+                                <input type="text" id="altura" name="altura" placeholder="Ex: 30" value="{{ request.args.get('altura', '') }}">
+                            </div>
+                            <div class="homepage-search-field" style="margin: 0; min-width: 0;">
+                                <label for="comprimento">COMPRIMENTO (mm)</label>
+                                <input type="text" id="comprimento" name="comprimento" placeholder="Ex: 200" value="{{ request.args.get('comprimento', '') }}">
+                            </div>
+                            <div class="homepage-search-field" style="margin: 0; min-width: 0;">
+                                <label for="diametro_externo">DIÂMETRO EXTERNO</label>
+                                <input type="text" id="diametro_externo" name="diametro_externo" placeholder="Ex: 100" value="{{ request.args.get('diametro_externo', '') }}">
+                            </div>
+                            <div class="homepage-search-field" style="margin: 0; min-width: 0;">
+                                <label for="diametro_interno">DIÂMETRO INTERNO</label>
+                                <input type="text" id="diametro_interno" name="diametro_interno" placeholder="Ex: 80" value="{{ request.args.get('diametro_interno', '') }}">
+                            </div>
+                            <div class="homepage-search-field" style="margin: 0; min-width: 0;">
+                                <label for="elo">ELO</label>
+                                <input type="text" id="elo" name="elo" placeholder="Ex: 12" value="{{ request.args.get('elo', '') }}">
+                            </div>
+                            <div class="homepage-search-field" style="margin: 0; min-width: 0;">
+                                <label for="estrias_internas">ESTRIAS INTERNAS</label>
+                                <input type="text" id="estrias_internas" name="estrias_internas" placeholder="Ex: 24" value="{{ request.args.get('estrias_internas', '') }}">
+                            </div>
+                            <div class="homepage-search-field" style="margin: 0; min-width: 0;">
+                                <label for="estrias_externas">ESTRIAS EXTERNAS</label>
+                                <input type="text" id="estrias_externas" name="estrias_externas" placeholder="Ex: 26" value="{{ request.args.get('estrias_externas', '') }}">
+                            </div>
                         </div>
                     </div>
 
@@ -124,74 +190,120 @@
     {{ super() }}
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            // Delegação de evento para os cabeçalhos das montadoras
-            document.querySelector('.sidebar ul').addEventListener('click', function(e) {
-                // Encontra o cabeçalho da montadora que foi clicado
-                const header = e.target.closest('.montadora-header');
-                if (!header) return; // Sai se o clique não foi no cabeçalho
-
-                // Encontra a lista de veículos correspondente
-                const veiculosList = header.nextElementSibling;
-                if (!veiculosList || !veiculosList.classList.contains('veiculos-list')) return;
-
-                // Encontra o ícone de toggle
-                const toggle = header.querySelector('.toggle-veiculos');
-
-                // Alterna a exibição da lista
-                if (veiculosList.style.display === 'none') {
-                    veiculosList.style.display = 'block';
-                    if (toggle) toggle.textContent = '−'; // Símbolo de menos
-                } else {
-                    veiculosList.style.display = 'none';
-                    if (toggle) toggle.textContent = '+';
+            const medidasToggle = document.getElementById('toggle-medidas-btn');
+            const medidasSection = document.getElementById('medidas-search-section');
+            const medidasIcon = document.getElementById('toggle-icon');
+            if (medidasToggle && medidasSection && medidasIcon) {
+                const medidasFields = ['largura', 'altura', 'comprimento', 'diametro_externo', 'diametro_interno', 'elo', 'estrias_internas', 'estrias_externas'];
+                const hasValues = medidasFields.some(field => {
+                    const input = document.getElementById(field);
+                    return input && input.value.trim() !== '';
+                });
+                if (hasValues) {
+                    medidasSection.style.display = 'block';
+                    medidasIcon.textContent = '▲';
                 }
-            });
+                medidasToggle.addEventListener('click', function() {
+                    const isVisible = medidasSection.style.display === 'block';
+                    medidasSection.style.display = isVisible ? 'none' : 'block';
+                    medidasIcon.textContent = isVisible ? '▼' : '▲';
+                });
+            }
+
+            // Delegação de evento para os cabeçalhos das montadoras
+            const sidebarList = document.querySelector('.sidebar ul');
+            if (sidebarList) {
+                sidebarList.addEventListener('click', function(e) {
+                    const header = e.target.closest('.montadora-header');
+                    if (!header) return;
+
+                    const veiculosList = header.nextElementSibling;
+                    if (!veiculosList || !veiculosList.classList.contains('veiculos-list')) return;
+
+                    const toggle = header.querySelector('.toggle-veiculos');
+                    if (veiculosList.style.display === 'none') {
+                        veiculosList.style.display = 'block';
+                        if (toggle) toggle.textContent = '−';
+                    } else {
+                        veiculosList.style.display = 'none';
+                        if (toggle) toggle.textContent = '+';
+                    }
+                });
+            }
             // Carrossel: comportamento de troca automática e controles
             (function() {
-                const carousel = document.querySelector('.homepage-carousel');
-                if (!carousel) return;
-                const slides = Array.from(carousel.querySelectorAll('.carousel-slide'));
-                const prevBtn = carousel.querySelector('.carousel-prev');
-                const nextBtn = carousel.querySelector('.carousel-next');
-                const indicators = Array.from(carousel.querySelectorAll('.carousel-indicator'));
-                let current = slides.findIndex(s => s.classList.contains('active')) || 0;
-                let interval = null;
-                const delay = 5000;
+                const carousels = document.querySelectorAll('.homepage-carousel');
+                carousels.forEach((carousel) => {
+                    const slides = Array.from(carousel.querySelectorAll('.carousel-slide'));
+                    if (!slides.length) return;
+                    const prevBtn = carousel.querySelector('.carousel-prev');
+                    const nextBtn = carousel.querySelector('.carousel-next');
+                    const indicators = Array.from(carousel.querySelectorAll('.carousel-indicator'));
+                    let current = slides.findIndex(s => s.classList.contains('active')) || 0;
+                    let interval = null;
+                    const delay = 5000;
 
-                function show(index) {
-                    if (index < 0) index = slides.length - 1;
-                    if (index >= slides.length) index = 0;
-                    slides.forEach((s, i) => {
-                        s.classList.toggle('active', i === index);
-                        s.setAttribute('aria-hidden', i === index ? 'false' : 'true');
-                        if (indicators[i]) indicators[i].classList.toggle('active', i === index);
-                        // pause/play videos
-                        const vid = s.querySelector('video');
-                        if (vid) {
-                            if (i === index) { try { vid.play(); } catch(e){} } else { try { vid.pause(); vid.currentTime = 0; } catch(e){} }
-                        }
-                    });
-                    current = index;
-                }
+                    function show(index) {
+                        if (index < 0) index = slides.length - 1;
+                        if (index >= slides.length) index = 0;
+                        slides.forEach((s, i) => {
+                            s.classList.toggle('active', i === index);
+                            s.setAttribute('aria-hidden', i === index ? 'false' : 'true');
+                            if (indicators[i]) indicators[i].classList.toggle('active', i === index);
+                            const vid = s.querySelector('video');
+                            if (vid) {
+                                if (i === index) { try { vid.play(); } catch(e){} } else { try { vid.pause(); vid.currentTime = 0; } catch(e){} }
+                            }
+                        });
+                        current = index;
+                    }
 
-                function next() { show(current + 1); }
-                function prev() { show(current - 1); }
+                    function next() { show(current + 1); }
+                    function prev() { show(current - 1); }
 
-                if (nextBtn) nextBtn.addEventListener('click', () => { next(); resetInterval(); });
-                if (prevBtn) prevBtn.addEventListener('click', () => { prev(); resetInterval(); });
+                    if (nextBtn) nextBtn.addEventListener('click', () => { next(); resetInterval(); });
+                    if (prevBtn) prevBtn.addEventListener('click', () => { prev(); resetInterval(); });
+                    indicators.forEach(btn => btn.addEventListener('click', () => { const idx = parseInt(btn.dataset.index || '0', 10); show(idx); resetInterval(); }));
 
-                indicators.forEach(btn => btn.addEventListener('click', (e) => { const idx = parseInt(btn.dataset.index || '0', 10); show(idx); resetInterval(); }));
+                    function startInterval() { interval = setInterval(next, delay); }
+                    function resetInterval() { if (interval) clearInterval(interval); startInterval(); }
 
-                function startInterval() { interval = setInterval(next, delay); }
-                function resetInterval() { if (interval) clearInterval(interval); startInterval(); }
+                    carousel.addEventListener('mouseenter', () => { if (interval) clearInterval(interval); });
+                    carousel.addEventListener('mouseleave', () => { resetInterval(); });
 
-                carousel.addEventListener('mouseenter', () => { if (interval) clearInterval(interval); });
-                carousel.addEventListener('mouseleave', () => { resetInterval(); });
-
-                // Inicializa
-                show(current || 0);
-                startInterval();
+                    show(current || 0);
+                    startInterval();
+                });
             })();
+
+            const montadoraSelect = document.getElementById('montadora');
+            const veiculoSelect = document.getElementById('aplicacao');
+
+            function atualizarVeiculosPorMontadora() {
+                const montadoraSelecionada = montadoraSelect ? montadoraSelect.value : '';
+                const opcoes = Array.from(veiculoSelect.options);
+                opcoes.forEach(option => {
+                    const montadoraDaOpcao = option.dataset.montadora || '';
+                    const mostrar = !montadoraSelecionada || montadoraDaOpcao === montadoraSelecionada;
+                    option.hidden = !mostrar;
+                    option.disabled = !mostrar;
+                });
+
+                const valorAtual = veiculoSelect.value;
+                const opcaoValida = Array.from(veiculoSelect.options).some(option => {
+                    const montadoraDaOpcao = option.dataset.montadora || '';
+                    return option.value === valorAtual && (!montadoraSelecionada || montadoraDaOpcao === montadoraSelecionada);
+                });
+
+                if (!opcaoValida) {
+                    veiculoSelect.value = '';
+                }
+            }
+
+            if (montadoraSelect && veiculoSelect) {
+                montadoraSelect.addEventListener('change', atualizarVeiculosPorMontadora);
+                atualizarVeiculosPorMontadora();
+            }
 
             // Garante que clicks em links de veículo sempre naveguem (evita interferência de outros handlers)
             document.querySelectorAll('.veiculo-link').forEach(a => {

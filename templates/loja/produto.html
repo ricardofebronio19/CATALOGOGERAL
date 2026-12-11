@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}{{ produto.nome }}{% endblock %}
+
+{% block content %}
+<div class="container loja-product-container">
+    <div class="loja-back-link">
+        <a href="{{ url_for('main.loja') }}" class="button">← Voltar para a loja</a>
+    </div>
+
+    <div class="loja-product-hero">
+        <div class="loja-product-gallery">
+            {% if produto.imagens %}
+                <img src="{{ url_for('uploaded_file', filename=produto.imagens[0].filename) }}" alt="{{ produto.nome }}">
+            {% else %}
+                <div class="loja-product-gallery-empty">Sem imagem</div>
+            {% endif %}
+        </div>
+
+        <div class="loja-product-panel">
+            <div class="loja-product-header">
+                <h1>{{ produto.nome }}</h1>
+                {% if produto.estoque_loja > 0 %}
+                    <span class="loja-product-stock positive">{{ produto.estoque_loja }} em estoque</span>
+                {% else %}
+                    <span class="loja-product-stock negative">Sem estoque</span>
+                {% endif %}
+            </div>
+
+            <div class="loja-product-price">
+                R$ {{ '%.2f'|format(produto.preco_loja or 0.0) }}
+            </div>
+
+            <p class="loja-product-description">
+                {{ produto.descricao_loja or 'Produto disponível para venda no catálogo da loja interna.' }}
+            </p>
+
+            <div class="loja-product-meta">
+                <div class="loja-product-meta-item"><span>Código</span><strong>{{ produto.codigo }}</strong></div>
+                <div class="loja-product-meta-item"><span>Fornecedor</span><strong>{{ produto.fornecedor or 'N/A' }}</strong></div>
+                <div class="loja-product-meta-item"><span>Grupo</span><strong>{{ produto.grupo or 'N/A' }}</strong></div>
+            </div>
+
+            <div class="loja-product-actions">
+                {% if produto.mercado_livre_url %}
+                    <a href="{{ produto.mercado_livre_url }}" target="_blank" rel="noopener" class="button" style="background: #ffb703; color: #1f2937;">Ver no Mercado Livre</a>
+                {% endif %}
+                <a href="{{ url_for('main.index') }}" class="button" style="background: #1f2937; color: white;">Continuar comprando</a>
+            </div>
+        </div>
+    </div>
+
+    {% if aplicacoes_agrupadas %}
+    <section class="loja-detail-section loja-application-section" style="margin-top: 32px;">
+        <div class="loja-similar-header">
+            <div>
+                <span class="loja-similar-kicker">Compatibilidade</span>
+                <h2>Aplicações do produto</h2>
+            </div>
+            <div class="loja-similar-toolbar">
+                <input id="lojaAppBrandFilter" type="text" placeholder="Filtrar por montadora..." aria-label="Filtrar por montadora">
+                <input id="lojaAppVehicleFilter" type="text" placeholder="Filtrar por veículo..." aria-label="Filtrar por veículo">
+                <input id="lojaAppYearFilter" type="text" placeholder="Filtrar por ano..." aria-label="Filtrar por ano">
+                <button type="button" id="lojaAppClearFilters" class="button button-secondary">Limpar</button>
+            </div>
+        </div>
+
+        {% for montadora, apps in aplicacoes_agrupadas.items() %}
+            <div class="loja-application-brand-group" data-montadora="{{ montadora|lower|trim }}" style="margin-top: 20px;">
+                <h3 class="loja-application-brand-title">{{ montadora }}</h3>
+                <div class="loja-application-table-wrap">
+                    <table class="loja-application-table">
+                        <thead>
+                            <tr>
+                                <th>Veículo</th>
+                                <th>Ano</th>
+                                <th>Motor</th>
+                                <th>Configuração</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for app in apps %}
+                            <tr
+                                class="loja-application-row"
+                                data-montadora="{{ (montadora or '')|lower|trim }}"
+                                data-veiculo="{{ (app.veiculo or '')|lower|trim }}"
+                                data-ano="{{ (app.ano or '')|lower|trim }}"
+                                data-motor="{{ (app.motor or '')|lower|trim }}"
+                                data-conf="{{ (app.conf_mtr or '')|lower|trim }}"
+                            >
+                                <td>{{ app.veiculo or 'N/A' }}</td>
+                                <td>{{ app.ano or 'N/A' }}</td>
+                                <td>{{ app.motor or 'N/A' }}</td>
+                                <td>{{ app.conf_mtr or 'N/A' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endfor %}
+
+        <div id="lojaApplicationsEmptyState" class="loja-similar-empty" style="display:none;">
+            Nenhuma aplicação encontrada para os filtros selecionados.
+        </div>
+    </section>
+    {% endif %}
+
+    {% if sugestoes_similares %}
+    <section class="loja-detail-section loja-similar-section" style="margin-top: 32px;">
+        <div class="loja-similar-header">
+            <div>
+                <span class="loja-similar-kicker">Compatibilidade</span>
+                <h2>Produtos similares</h2>
+            </div>
+            <div class="loja-similar-toolbar">
+                <input id="lojaSimilarVehicleFilter" type="text" placeholder="Filtrar por veículo..." aria-label="Filtrar por veículo">
+                <input id="lojaSimilarYearFilter" type="text" placeholder="Filtrar por ano..." aria-label="Filtrar por ano">
+                <button type="button" id="lojaSimilarClearFilters" class="button button-secondary">Limpar</button>
+            </div>
+        </div>
+
+        <div id="lojaSimilarGrid" class="loja-similar-grid">
+            {% for similar in sugestoes_similares %}
+                {% set similar_apps = similar.aplicacoes or [] %}
+                {% set similar_vehicles = [] %}
+                {% set similar_years = [] %}
+                {% for app in similar_apps %}
+                    {% if app.veiculo %}{% do similar_vehicles.append(app.veiculo) %}{% endif %}
+                    {% if app.ano %}{% do similar_years.append(app.ano) %}{% endif %}
+                {% endfor %}
+                <article
+                    class="loja-similar-card"
+                    data-veiculos="{{ similar_vehicles | join(' ') }}"
+                    data-anos="{{ similar_years | join(' ') }}"
+                >
+                    <div class="loja-similar-image">
+                        {% if similar.imagens %}
+                            <img src="{{ url_for('uploaded_file', filename=similar.imagens[0].filename) }}" alt="{{ similar.nome }}">
+                        {% else %}
+                            <span>Sem imagem</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="loja-similar-body">
+                        <div class="loja-similar-code">{{ similar.codigo }}</div>
+                        <h3>{{ similar.nome }}</h3>
+                        <div class="loja-similar-meta">
+                            <span>{{ similar.fornecedor or 'Fornecedor' }}</span>
+                            <span>{{ similar.grupo or 'Grupo' }}</span>
+                        </div>
+                        <div class="loja-similar-price">R$ {{ '%.2f'|format(similar.preco_loja or 0.0) }}</div>
+
+                        <div class="loja-similar-apps">
+                            {% for app in similar_apps[:3] %}
+                                <span>{{ app.veiculo or 'N/A' }} · {{ app.ano or 'N/A' }}</span>
+                            {% else %}
+                                <span>Compatibilidade não informada</span>
+                            {% endfor %}
+                            {% if similar_apps|length > 3 %}
+                                <span class="loja-similar-more">+{{ similar_apps|length - 3 }} mais</span>
+                            {% endif %}
+                        </div>
+
+                        <a href="{{ url_for('main.loja_produto', id=similar.id) }}" class="button button-primary loja-similar-button">Ver produto</a>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+
+        <div id="lojaSimilarEmptyState" class="loja-similar-empty" style="display:none;">
+            Nenhum produto similar encontrado para os filtros selecionados.
+        </div>
+    </section>
+    {% endif %}
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const vehicleInput = document.getElementById('lojaSimilarVehicleFilter');
+        const yearInput = document.getElementById('lojaSimilarYearFilter');
+        const clearBtn = document.getElementById('lojaSimilarClearFilters');
+        const cards = Array.from(document.querySelectorAll('.loja-similar-card'));
+        const emptyState = document.getElementById('lojaSimilarEmptyState');
+
+    if (vehicleInput && yearInput && clearBtn && cards.length) {
+        function applySimilarFilters() {
+            const vehicleTerm = vehicleInput.value.trim().toLowerCase();
+            const yearTerm = yearInput.value.trim().toLowerCase();
+            let visibleCount = 0;
+
+            cards.forEach((card) => {
+                const veiculos = (card.dataset.veiculos || '').toLowerCase();
+                const anos = (card.dataset.anos || '').toLowerCase();
+                const matchesVehicle = !vehicleTerm || veiculos.includes(vehicleTerm);
+                const matchesYear = !yearTerm || anos.includes(yearTerm);
+                const isVisible = matchesVehicle && matchesYear;
+                card.style.display = isVisible ? '' : 'none';
+                if (isVisible) visibleCount += 1;
+            });
+
+            if (emptyState) {
+                emptyState.style.display = visibleCount > 0 ? 'none' : 'block';
+            }
+        }
+
+        vehicleInput.addEventListener('input', applySimilarFilters);
+        yearInput.addEventListener('input', applySimilarFilters);
+        clearBtn.addEventListener('click', function () {
+            vehicleInput.value = '';
+            yearInput.value = '';
+            applySimilarFilters();
+            });
+    }
+
+    const appBrandInput = document.getElementById('lojaAppBrandFilter');
+    const appVehicleInput = document.getElementById('lojaAppVehicleFilter');
+    const appYearInput = document.getElementById('lojaAppYearFilter');
+    const appClearBtn = document.getElementById('lojaAppClearFilters');
+    const appRows = Array.from(document.querySelectorAll('.loja-application-row'));
+    const appEmptyState = document.getElementById('lojaApplicationsEmptyState');
+
+    if (appBrandInput && appVehicleInput && appYearInput && appClearBtn && appRows.length) {
+        function applyApplicationFilters() {
+            const brandTerm = appBrandInput.value.trim().toLowerCase();
+            const vehicleTerm = appVehicleInput.value.trim().toLowerCase();
+            const yearTerm = appYearInput.value.trim().toLowerCase();
+            let visibleCount = 0;
+
+            appRows.forEach((row) => {
+                const brand = (row.dataset.montadora || '').toLowerCase();
+                const vehicle = (row.dataset.veiculo || '').toLowerCase();
+                const year = (row.dataset.ano || '').toLowerCase();
+                const matchesBrand = !brandTerm || brand.includes(brandTerm);
+                const matchesVehicle = !vehicleTerm || vehicle.includes(vehicleTerm);
+                const matchesYear = !yearTerm || year.includes(yearTerm);
+                const isVisible = matchesBrand && matchesVehicle && matchesYear;
+                row.classList.toggle('is-hidden', !isVisible);
+                if (isVisible) visibleCount += 1;
+            });
+
+            const groups = Array.from(document.querySelectorAll('.loja-application-brand-group'));
+            groups.forEach((group) => {
+                const groupRows = Array.from(group.querySelectorAll('.loja-application-row'));
+                const hasVisibleRows = groupRows.some((row) => !row.classList.contains('is-hidden'));
+                group.style.display = hasVisibleRows ? '' : 'none';
+            });
+
+            if (appEmptyState) {
+                appEmptyState.style.display = visibleCount > 0 ? 'none' : 'block';
+            }
+            }
+
+        [appBrandInput, appVehicleInput, appYearInput].forEach((input) => {
+            input.addEventListener('input', applyApplicationFilters);
+        });
+
+        appClearBtn.addEventListener('click', function () {
+            appBrandInput.value = '';
+            appVehicleInput.value = '';
+            appYearInput.value = '';
+            applyApplicationFilters();
+        });
+        }
+    });
+</script>
+{% endblock %}

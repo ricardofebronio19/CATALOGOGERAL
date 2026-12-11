@@ -237,10 +237,11 @@ def obter_produtos_sem_aplicacao(limite: int | None = None):
 
 def obter_produto_por_id(produto_id: int):
     import app as flask_app
+    from app import db
     from models import Produto
 
     with flask_app.app.app_context():
-        p = Produto.query.get(produto_id)
+        p = db.session.get(Produto, produto_id)
         if not p:
             return None
         return {"id": p.id, "codigo": p.codigo, "fornecedor": p.fornecedor or "", "nome": p.nome}

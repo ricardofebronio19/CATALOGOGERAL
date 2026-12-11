@@ -13,7 +13,7 @@ class BaseConfig:
     JSON_AS_ASCII = os.getenv("JSON_AS_ASCII", "False").lower() not in ("false", "0", "no")
 
     # Uploads
-    MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", 16 * 1024 * 1024))
+    MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", 16 * 1080 * 1080))
 
 
 class DevelopmentConfig(BaseConfig):

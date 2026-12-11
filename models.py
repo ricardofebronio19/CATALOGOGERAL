@@ -21,6 +21,11 @@ class Produto(db.Model):
     conversoes = db.Column(db.Text, nullable=True)
     medidas = db.Column(db.String(255), nullable=True)
     observacoes = db.Column(db.Text, nullable=True)
+    preco_loja = db.Column(db.Float, nullable=True, default=0.0)
+    ativo_loja = db.Column(db.Boolean, nullable=False, default=False)
+    estoque_loja = db.Column(db.Integer, nullable=False, default=0)
+    descricao_loja = db.Column(db.Text, nullable=True)
+    mercado_livre_url = db.Column(db.String(255), nullable=True)
 
     similares = db.relationship(
         "Produto",
@@ -31,12 +36,12 @@ class Produto(db.Model):
     )
 
     aplicacoes = db.relationship(
-        "Aplicacao", backref="produto", lazy=True, cascade="all, delete-orphan"
+        "Aplicacao", backref="produto", lazy="joined", cascade="all, delete-orphan"
     )
     imagens = db.relationship(
         "ImagemProduto",
         backref="produto",
-        lazy=True,
+        lazy="joined",
         cascade="all, delete-orphan",
         order_by="ImagemProduto.ordem",
     )

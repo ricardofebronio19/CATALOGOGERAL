@@ -5,7 +5,32 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from flask import Flask
 
-from utils import image_utils
+from utils import image_search, image_utils
+
+
+def test_buscar_urls_imagens_filters_generic_results(monkeypatch):
+    def fake_duckduckgo(query, timeout):
+        return [
+            "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80",
+            "https://example.com/frontier-12345-bandeja.jpg",
+        ]
+
+    monkeypatch.setattr(image_search, "_search_duckduckgo", fake_duckduckgo)
+    monkeypatch.setattr(image_search, "_search_bing", lambda *args, **kwargs: [])
+
+    results = image_search.buscar_urls_imagens(
+        "12345",
+        "Frontier",
+        nome_produto="Bandeja Suspensão",
+        limite=10,
+    )
+
+    assert results == ["https://example.com/frontier-12345-bandeja.jpg"]
+
+
+def test_buscar_urls_imagens_uses_first_relevant_name_token():
+    assert image_search._first_relevant_product_term("Bandeja Suspensão") == "bandeja"
+    assert image_search._first_relevant_product_term("Kit de suporte") == "suporte"
 
 
 def test_download_image_from_url_returns_none_for_invalid_url(tmp_path):

@@ -283,6 +283,9 @@ def _verificar_porta_livre(host, port):
 
 def iniciar_servidor(app_instance, host, port, abrir_navegador):
     """Inicializa o banco de dados (se necessário) e inicia o servidor Waitress."""
+    if app_instance is None:
+        app_instance = create_app()
+
     # Verifica se a porta está disponível ANTES de tentar iniciar
     if not _verificar_porta_livre(host, port):
         print(f"\n[ERRO] A porta {port} já está em uso.")
@@ -336,6 +339,10 @@ def iniciar_servidor(app_instance, host, port, abrir_navegador):
 
 def reset_database():
     """Apaga todas as tabelas do banco de dados e as recria do zero."""
+    global app
+    if app is None:
+        app = create_app()
+
     confirm = input(
         "AVISO: Esta ação é irreversível e apagará TODOS os dados. Deseja continuar? (s/N): "
     )

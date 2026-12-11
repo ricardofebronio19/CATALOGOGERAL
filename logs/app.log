@@ -1,0 +1,14 @@
+2026-11-11 15:27:51 [INFO] app: Sistema de logging configurado com sucesso
+2026-11-11 15:27:51 [INFO] app: Logs salvos em: D:\CATALOGOGERAl\logs
+2026-11-11 15:27:51 [INFO] app: Aplicação CGI inicializada - Versão 2.2.8
+2026-11-11 15:27:51 [INFO] app: Ambiente: production
+2026-11-11 15:27:51 [INFO] app: APP_DATA_PATH: D:\CATALOGOGERAl
+2026-11-11 15:27:55 [WARNING] app: Sistema FTS5 não pôde ser inicializado - usando busca tradicional
+2026-11-11 15:27:55 [INFO] cache: Cache inicializado com TTL=300s, max_size=1000
+2026-11-11 15:27:55 [INFO] cache: Cache inicializado com TTL=120s, max_size=500
+2026-11-11 15:27:55 [INFO] cache: Cache inicializado com TTL=3600s, max_size=100
+2026-11-11 15:27:55 [INFO] cache: Sistema de cache inicializado com Flask
+2026-11-11 15:27:55 [INFO] cache: Aquecimento do cache iniciado
+2026-11-11 15:27:55 [INFO] cache: Aquecimento do cache concluído
+2026-11-11 15:27:55 [INFO] app: Sistema de cache em memória inicializado com sucesso
+2026-11-11 15:27:56 [INFO] fts: Tabela FTS5 'produtos_fts' criada com sucesso

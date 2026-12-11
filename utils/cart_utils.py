@@ -6,6 +6,8 @@ Usa sessão Flask para armazenar itens do carrinho.
 
 from flask import session
 
+from app import db
+
 
 def get_cart_items():
     """
@@ -20,7 +22,7 @@ def get_cart_items():
     items = []
     
     for item in cart:
-        produto = Produto.query.get(item['produto_id'])
+        produto = db.session.get(Produto, item['produto_id'])
         if produto:
             items.append({
                 'produto': produto,

@@ -189,7 +189,7 @@ def add_user_favorites_methods():
         db.session.add(item)
         
         # Atualiza timestamp da lista
-        lista = ListaFavoritos.query.get(lista_id)
+        lista = db.session.get(ListaFavoritos, lista_id)
         if lista:
             lista.atualizada_em = datetime.utcnow()
         
@@ -208,7 +208,7 @@ def add_user_favorites_methods():
         db.session.delete(item)
         
         # Atualiza timestamp da lista
-        lista = ListaFavoritos.query.get(lista_id)
+        lista = db.session.get(ListaFavoritos, lista_id)
         if lista:
             lista.atualizada_em = datetime.utcnow()
         

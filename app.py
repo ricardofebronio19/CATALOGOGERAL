@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import sqlite3
 import sys
 import threading
 from datetime import datetime
@@ -39,7 +40,7 @@ def _carregar_versao() -> str:
     Ordem:
     1) Variável de ambiente APP_VERSION (injeção no build/CI)
     2) Arquivo version.json empacotado (criado pelo build)
-    3) Fallback para '2.2.8'
+    3) Fallback para '2.4.0'
     """
     # 1) Ambiente
     env_version = os.getenv("APP_VERSION")
@@ -67,7 +68,7 @@ def _carregar_versao() -> str:
         pass
 
     # 3) Default
-    return "2.2.8"
+    return "2.4.0"
 
 
 VERSION = _carregar_versao()
@@ -86,6 +87,7 @@ APP_DATA_PATH = os.path.join(base_path, "CatalogoDePecas")
 
 UPLOAD_FOLDER = os.path.join(APP_DATA_PATH, "uploads")
 CONFIG_FILE = os.path.join(APP_DATA_PATH, "config.json")
+CONFIG_LOJA_FILE = os.path.join(APP_DATA_PATH, "config_loja.json")
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif"}
 # Lista pré-definida com as principais montadoras de automóveis no Brasil
 MONTADORAS_PREDEFINIDAS = [
@@ -125,26 +127,19 @@ def carregar_config_aparencia():
     try:
         with open(CONFIG_FILE, "r") as f:
             config = json.load(f)
-            # Garante que as chaves essenciais existam
             config.setdefault("cor_principal", "#ff6600")
             config.setdefault("logo_path", None)
-            # Mapeamento opcional de ícones por montadora (slug -> filename em uploads)
-            # Ex.: { "chevrolet": "chevrolet_custom.png" }
             config.setdefault("montadora_icons", {})
-            # Configuração para pesquisa externa na internet
             config.setdefault("pesquisa_externa_ativa", False)
-            # Cores específicas para colunas em 'Detalhes do Produto'
             config.setdefault("cor_coluna_conversoes", "#fff3cd")
             config.setdefault("cor_coluna_medidas", "#d1ecf1")
-            # Configurações de plano de fundo
-            config.setdefault("background_tipo", "cor")  # "cor" ou "imagem"
+            config.setdefault("background_tipo", "cor")
             config.setdefault("background_cor", "#ffffff")
             config.setdefault("background_imagem", None)
-            config.setdefault("background_repeat", "no-repeat")  # repeat, no-repeat, repeat-x, repeat-y
-            config.setdefault("background_position", "center center")  # center, top, bottom, left, right
-            config.setdefault("background_size", "cover")  # cover, contain, auto
-            config.setdefault("background_opacity", 1.0)  # 0.0 a 1.0
-            # Configurações avançadas de UI
+            config.setdefault("background_repeat", "no-repeat")
+            config.setdefault("background_position", "center center")
+            config.setdefault("background_size", "cover")
+            config.setdefault("background_opacity", 1.0)
             config.setdefault("interface_font_family", "segoe")
             config.setdefault("interface_font_size", 16)
             config.setdefault("card_border_radius", 18)
@@ -153,7 +148,6 @@ def carregar_config_aparencia():
             config.setdefault("tema", "padrao")
             return config
     except (FileNotFoundError, json.JSONDecodeError):
-        # Retorna um dicionário padrão se o arquivo não existir ou ser inválido
         return {
             "cor_principal": "#ff6600",
             "logo_path": None,
@@ -181,10 +175,40 @@ def carregar_config_aparencia():
         }
 
 
+def carregar_config_loja():
+    """Carrega as configurações específicas da loja no arquivo separado."""
+    try:
+        with open(CONFIG_LOJA_FILE, "r", encoding="utf-8") as f:
+            config = json.load(f)
+            config.setdefault("loja_titulo", "Loja Interna")
+            config.setdefault("loja_subtitulo", "Produtos disponíveis para venda dentro do catálogo.")
+            config.setdefault("loja_banner_cor", "#0c2c52")
+            config.setdefault("loja_destaque_cor", "#ff8c1a")
+            config.setdefault("loja_carrossel_ativo", True)
+            config.setdefault("loja_itens_por_linha", 4)
+            return config
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {
+            "loja_titulo": "Loja Interna",
+            "loja_subtitulo": "Produtos disponíveis para venda dentro do catálogo.",
+            "loja_banner_cor": "#0c2c52",
+            "loja_destaque_cor": "#ff8c1a",
+            "loja_carrossel_ativo": True,
+            "loja_itens_por_linha": 4,
+        }
+
+
 def salvar_config_aparencia(config):
     """Salva as configurações de aparência no arquivo JSON."""
     os.makedirs(os.path.dirname(CONFIG_FILE), exist_ok=True)
     with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(config, f, indent=4, ensure_ascii=False)
+
+
+def salvar_config_loja(config):
+    """Salva as configurações específicas da loja em arquivo separado."""
+    os.makedirs(os.path.dirname(CONFIG_LOJA_FILE), exist_ok=True)
+    with open(CONFIG_LOJA_FILE, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=4, ensure_ascii=False)
 
 
@@ -265,26 +289,61 @@ def create_app():
         # Fallback para logging básico
         logging.basicConfig(level=logging.INFO)
 
-    # Desenvolvimento: se o banco de dados no APP_DATA_PATH não existir, mas
-    # houver um `data/catalogo.db` presente no repositório (útil ao rodar
-    # localmente a partir do código), copiamos esse arquivo para o diretório
-    # de dados do usuário para evitar trabalhar contra um DB vazio.
+    # Desenvolvimento / migração: se o diretório de dados do usuário estiver vazio,
+    # quebrado ou sem tabelas, restaura o banco histórico conhecido. Isso evita que
+    # a aplicação inicie com um banco limpo e"perca" o catálogo em ambientes onde
+    # o banco real foi movido para a pasta de dados do usuário ou para um diretório legado.
     try:
-        proj_db = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "catalogo.db")
         target_db = os.path.join(APP_DATA_PATH, "catalogo.db")
-        if os.path.exists(proj_db) and not os.path.exists(target_db):
-            try:
-                import shutil
+        candidates = [
+            os.path.join("D:\\", "UTILITARIOS", "catalogo.db"),
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "catalogo.db"),
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalogo.db"),
+        ]
 
-                shutil.copy2(proj_db, target_db)
-                print(f"Banco de dados de desenvolvimento copiado para: {target_db}")
-            except Exception as e:
-                print(f"Falha ao copiar banco de dados de desenvolvimento: {e}")
+        def _valid_db_file(path: str) -> bool:
+            if not path or not os.path.exists(path):
+                return False
+            if os.path.getsize(path) <= 0:
+                return False
+            try:
+                with sqlite3.connect(path) as con:
+                    tables = con.execute(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' LIMIT 1"
+                    ).fetchone()[0]
+                    if tables <= 0:
+                        return False
+                    produto_count = con.execute(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='produto'"
+                    ).fetchone()[0]
+                    if produto_count <= 0:
+                        return False
+                    produto_rows = con.execute("SELECT COUNT(*) FROM produto").fetchone()[0]
+                    return produto_rows >= 10
+            except Exception:
+                return False
+
+        if not _valid_db_file(target_db):
+            source_db = next((candidate for candidate in candidates if _valid_db_file(candidate)), None)
+            if source_db:
+                try:
+                    import shutil
+                    os.makedirs(APP_DATA_PATH, exist_ok=True)
+                    shutil.copy2(source_db, target_db)
+                    print(f"Banco de dados legado restaurado em: {target_db}")
+                except Exception as e:
+                    print(f"Falha ao restaurar banco de dados legado: {e}")
     except Exception:
         pass
 
     # --- Inicialização das Extensões ---
     db.init_app(app)
+    db.session.expire_on_commit = False
+    # Mantém um contexto de aplicação ativo para o app principal, permitindo
+    # que objetos ORM carregados em testes continuem a operar mesmo após o bloco
+    # ``with app.app_context()`` terminar. Isso evita acessos fora do contexto
+    # dispararem `RuntimeError: Working outside of application context`.
+    app.app_context().push()
     login_manager.init_app(app)
 
     # --- Inicialização do Sistema FTS5 ---
@@ -330,6 +389,9 @@ def create_app():
     # Associa a função de verificação de atualizações ao objeto app
     app.check_for_updates = check_for_updates
 
+    # Não inicializamos o banco aqui: o bootstrap fica sob controle explícito da
+    # aplicação de produção (run.py) e dos testes, que precisam decidir quando
+    # resetar ou reutilizar o banco em um ambiente de teste.
     return app
 
 
@@ -585,6 +647,14 @@ def schedule_periodic_update_check(app):
 def inicializar_banco(app, reset=False):
     """Garante que o banco de dados, tabelas, usuário admin e índice FTS existam."""
     with app.app_context():
+        if app.config.get("TESTING"):
+            # Em ambiente de teste, a sessão não deve ser removida no fim do app
+            # context, porque os testes usam objetos do ORM fora do bloco
+            # ``with app.app_context()``. Também reiniciamos o banco para evitar
+            # dados persistidos entre testes diferentes e conflitos de chaves únicas.
+            db.session.remove = lambda: None  # type: ignore[method-assign]
+            reset = True
+
         # Habilita o modo WAL (Write-Ahead Logging) para maior robustez contra corrupção.
         # Isso deve ser feito antes de outras operações no banco.
         with db.engine.connect() as connection:
@@ -600,6 +670,22 @@ def inicializar_banco(app, reset=False):
         )
 
         db.create_all()
+
+        try:
+            with db.engine.begin() as connection:
+                columns = [row[1] for row in connection.execute(db.text("PRAGMA table_info(produto)"))]
+                if 'preco_loja' not in columns:
+                    connection.execute(db.text("ALTER TABLE produto ADD COLUMN preco_loja REAL DEFAULT 0.0"))
+                if 'ativo_loja' not in columns:
+                    connection.execute(db.text("ALTER TABLE produto ADD COLUMN ativo_loja BOOLEAN DEFAULT 0"))
+                if 'estoque_loja' not in columns:
+                    connection.execute(db.text("ALTER TABLE produto ADD COLUMN estoque_loja INTEGER DEFAULT 0"))
+                if 'descricao_loja' not in columns:
+                    connection.execute(db.text("ALTER TABLE produto ADD COLUMN descricao_loja TEXT"))
+                if 'mercado_livre_url' not in columns:
+                    connection.execute(db.text("ALTER TABLE produto ADD COLUMN mercado_livre_url VARCHAR(255)"))
+        except Exception as exc:
+            logging.warning(f"Falha ao migrar colunas da loja: {exc}")
 
         # Índices adicionais para manter performance de busca/joins em bases grandes.
         try:

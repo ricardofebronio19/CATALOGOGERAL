@@ -1,5 +1,5 @@
 #!/usr/bin/env powershell
-# Script para preparar release v2.2.3
+# Script para preparar release v2.4.0
 
 param(
     [switch]$BuildOnly,
@@ -7,7 +7,7 @@ param(
     [switch]$SkipBuild
 )
 
-Write-Host "=== Preparando Release v2.2.3 ===" -ForegroundColor Green
+Write-Host "=== Preparando Release v2.4.0 ===" -ForegroundColor Green
 
 # 1. Verificar se estamos no diretório correto
 if (!(Test-Path "build.bat")) {
@@ -32,7 +32,7 @@ if (!$SkipBuild) {
     $env:CREATE_INSTALLER = '1'
     $env:INCLUDE_DB = '1'
     $env:INNO_COMPILER = 'C:\Program Files (x86)\Inno Setup 6\Compil32.exe'
-    
+
     & .\build.bat
     
     if ($LASTEXITCODE -ne 0) {
@@ -49,7 +49,7 @@ if ($BuildOnly) {
 }
 
 # 4. Verificar se o instalador foi criado
-$installerPath = "Output\instalador_CatalogoDePecas_v2.2.3.exe"
+$installerPath = "Output\instalador_CatalogoDePecas_v2.4.0.exe"
 if (!(Test-Path $installerPath)) {
     Write-Error "Instalador não encontrado em: $installerPath"
     exit 1
@@ -58,10 +58,10 @@ if (!(Test-Path $installerPath)) {
 Write-Host "Instalador criado: $installerPath" -ForegroundColor Green
 
 # 5. Preparar informações do release
-$tagName = "v2.2.3"
-$releaseName = "CatalogoDePecas v2.2.3"
+$tagName = "v2.4.0"
+$releaseName = "CatalogoDePecas v2.4.0"
 $releaseNotes = @"
-# 🚀 Catálogo de Peças v2.2.3
+# 🚀 Catálogo de Peças v2.4.0
 
 ### 🛠️ Correções e Melhorias
 - Correções de bugs reportados pelos usuários
@@ -84,7 +84,7 @@ $releaseNotes = @"
 
 ## 📋 Arquivos de Release
 
-- **instalador_CatalogoDePecas_v2.2.3.exe** - Instalador completo (~35MB)
+- **instalador_CatalogoDePecas_v2.4.0.exe** - Instalador completo (~35MB)
 
 ---
 **Compatibilidade:** Windows 10/11
@@ -115,10 +115,10 @@ if ($CreateRelease) {
         Write-Host "Atualizando configuração de atualização..." -ForegroundColor Yellow
         
         $updateConfig = @{
-            latest_version = "2.2.3"
-            download_url = "https://github.com/ricardofebronio19/CATALOGOGERAL/releases/download/v2.2.3/instalador_CatalogoDePecas_v2.2.3.exe"
-            release_notes = "🚀 Catálogo de Peças v2.2.3`n✨ Melhorias gerais e correções de bugs.`n🔧 Otimizações no sistema de build e instalação."
-            size_mb = "39"
+            latest_version = "2.4.0"
+            download_url = "https://github.com/ricardofebronio19/CATALOGOGERAL/releases/download/v2.4.0/instalador_CatalogoDePecas_v2.4.0.exe"
+            release_notes = "🚀 Catálogo de Peças v2.4.0`n✨ Release oficial para distribuição e atualização automática.`n🔧 Ajuste de compatibilidade de versões com prefixo v no mecanismo de update.`n📦 Preparação final do pacote e do instalador para a versão 2.4.0."
+            size_mb = "42"
         } | ConvertTo-Json -Depth 10
         
         $updateConfig | Out-File -FilePath "update_config.json" -Encoding UTF8

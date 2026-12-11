@@ -32,7 +32,7 @@ from sqlalchemy import func, or_, text
 from sqlalchemy.orm import selectinload
 from werkzeug.utils import secure_filename
 
-from app import APP_DATA_PATH, carregar_config_aparencia, db, salvar_config_aparencia
+from app import APP_DATA_PATH, carregar_config_aparencia, carregar_config_loja, db, salvar_config_aparencia, salvar_config_loja
 from core_utils import (
     _atualizar_similares_simetricamente,
     _build_search_query,
@@ -77,6 +77,27 @@ def _selectinload_relationship(attr: Any) -> Any:
 
 def _relation_list(value: Any) -> list[Any]:
     return list(value or []) if value is not None else []
+
+
+def _parse_price_value(raw_value: Any) -> float:
+    """Converte valor monetário em float, aceitando vírgula ou ponto."""
+    if raw_value is None:
+        return 0.0
+    text = str(raw_value).strip().replace(".", "").replace(",", ".")
+    try:
+        return float(text) if text else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _parse_int_value(raw_value: Any, default: int = 0) -> int:
+    """Converte valor inteiro, retornando fallback seguro em caso de entrada inválida."""
+    if raw_value is None:
+        return default
+    try:
+        return int(str(raw_value).strip())
+    except (TypeError, ValueError):
+        return default
 
 
 def _build_application_relationship_index(aplicacoes: list[Aplicacao] | None) -> dict[str, Any]:
@@ -299,8 +320,24 @@ def index():
     for montadora, veiculo in aplicacoes:
         montadoras_com_veiculos[montadora.strip().title()].append(veiculo)
 
-    # Prioriza os 4 últimos produtos adicionados que possuam imagens.
-    # Cada item terá: url, type ('image'|'video'), filename, produto_id e alt (nome do produto).
+    marcas_disponiveis = (
+        db.session.query(Produto.fornecedor)
+        .filter(Produto.fornecedor.isnot(None), Produto.fornecedor != "")
+        .distinct()
+        .order_by(Produto.fornecedor.asc())
+        .all()
+    )
+    marcas_disponiveis = sorted({item[0].strip() for item in marcas_disponiveis if item and item[0]}, key=str.casefold)
+
+    linhas_disponiveis = (
+        db.session.query(Produto.grupo)
+        .filter(Produto.grupo.isnot(None), Produto.grupo != "")
+        .distinct()
+        .order_by(Produto.grupo.asc())
+        .all()
+    )
+    linhas_disponiveis = sorted({item[0].strip() for item in linhas_disponiveis if item and item[0]}, key=str.casefold)
+
     carousel_media = []
     try:
         latest_produtos = (
@@ -330,12 +367,8 @@ def index():
                 }
             )
 
-        # Se não houver produtos com imagens, pode-se manter compatibilidade com uma
-        # pasta estática 'uploads/carousel' (fallback) — tentamos só se carousel_media vazia.
         if not carousel_media:
             carousel_dir = os.path.join(APP_DATA_PATH, "uploads", "carousel")
-
-            
             if os.path.exists(carousel_dir):
                 allowed = {"png", "jpg", "jpeg", "gif", "mp4", "webm"}
                 for fname in sorted(os.listdir(carousel_dir)):
@@ -348,14 +381,240 @@ def index():
                         media_url = url_for("uploaded_file", filename=f"carousel/{fname}")
                         carousel_media.append({"url": media_url, "type": media_type, "filename": fname})
     except Exception:
-        # Falha ao consultar o banco / listar diretório não deve quebrar a página inicial
         carousel_media = []
 
     return render_template(
         "index.html",
         montadoras_com_veiculos=dict(sorted(montadoras_com_veiculos.items())),
+        marcas_disponiveis=marcas_disponiveis,
+        linhas_disponiveis=linhas_disponiveis,
         show_top_search=False,
         carousel_media=carousel_media,
+    )
+
+
+@main_bp.route("/loja")
+@login_required
+def loja():
+    """Loja interna do catálogo, acessível apenas para usuários autenticados."""
+    config = carregar_config_loja()
+    termo = request.args.get("termo", "").strip()
+    montadora = request.args.get("montadora", "").strip()
+    veiculo = request.args.get("veiculo", "").strip()
+    grupo = request.args.get("grupo", "").strip()
+    page = request.args.get("page", 1, type=int)
+    per_page = request.args.get("per_page", 24, type=int)
+    sort_by = request.args.get("sort_by", "nome")
+    sort_dir = request.args.get("sort_dir", "asc")
+    preco_min = request.args.get("preco_min", type=float)
+    preco_max = request.args.get("preco_max", type=float)
+
+    allowed_per_page = {12, 24, 48, 96}
+    if per_page not in allowed_per_page:
+        per_page = 24
+    if sort_by not in {"nome", "preco", "codigo"}:
+        sort_by = "nome"
+    if sort_dir not in {"asc", "desc"}:
+        sort_dir = "asc"
+
+    if preco_min is not None and preco_min < 0:
+        preco_min = 0.0
+    if preco_max is not None and preco_max < 0:
+        preco_max = 0.0
+
+    query = Produto.query.filter(Produto.ativo_loja.is_(True)).options(selectinload(Produto.imagens))
+    if termo or montadora or veiculo or grupo:
+        query = _build_search_query(
+            termo=termo,
+            codigo_produto="",
+            montadora=montadora,
+            aplicacao_termo=veiculo,
+            grupo=grupo,
+            medidas="",
+            marca="",
+        )
+        query = query.filter(Produto.ativo_loja.is_(True))
+
+    if preco_min is not None:
+        query = query.filter((Produto.preco_loja.isnot(None)) & (Produto.preco_loja >= preco_min))
+    if preco_max is not None:
+        query = query.filter((Produto.preco_loja.isnot(None)) & (Produto.preco_loja <= preco_max))
+
+    if sort_by == "preco":
+        query = query.order_by(Produto.preco_loja.is_(None), Produto.preco_loja.asc() if sort_dir == "asc" else Produto.preco_loja.desc())
+    elif sort_by == "codigo":
+        query = query.order_by(Produto.codigo.asc() if sort_dir == "asc" else Produto.codigo.desc())
+    else:
+        query = query.order_by(Produto.nome.asc() if sort_dir == "asc" else Produto.nome.desc())
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+    produtos = pagination.items
+    max_catalogo_total = 120
+    if current_user.is_authenticated:
+        max_catalogo_total = 180
+    catalogo_total = (
+        Produto.query
+        .order_by(Produto.nome.asc())
+        .limit(max_catalogo_total)
+        .options(selectinload(Produto.imagens))
+        .all()
+    )
+
+    montadoras_loja = (
+        db.session.query(Aplicacao.montadora, Aplicacao.veiculo)
+        .join(Produto, Produto.id == Aplicacao.produto_id)
+        .filter(
+            Produto.ativo_loja.is_(True),
+            Aplicacao.montadora.isnot(None),
+            Aplicacao.montadora != "",
+            Aplicacao.veiculo.isnot(None),
+            Aplicacao.veiculo != "",
+        )
+        .distinct()
+        .order_by(Aplicacao.montadora.asc(), Aplicacao.veiculo.asc())
+        .all()
+    )
+    montadoras_com_veiculos = collections.defaultdict(list)
+    for montadora_db, veiculo_db in montadoras_loja:
+        montadoras_com_veiculos[montadora_db.strip().title()].append(veiculo_db.strip())
+
+    categorias_loja = (
+        db.session.query(Produto.grupo)
+        .filter(
+            Produto.ativo_loja.is_(True),
+            Produto.grupo.isnot(None),
+            Produto.grupo != "",
+        )
+        .distinct()
+        .order_by(Produto.grupo.asc())
+        .all()
+    )
+    categorias_disponiveis = sorted(
+        {item[0].strip() for item in categorias_loja if item and item[0]},
+        key=str.casefold,
+    )
+
+    carousel_media = []
+    try:
+        latest_produtos = (
+            Produto.query
+            .filter(Produto.ativo_loja.is_(True), Produto.imagens.any())
+            .order_by(Produto.id.desc())
+            .limit(6)
+            .options(selectinload(Produto.imagens))
+            .all()
+        )
+        for produto in latest_produtos:
+            if not produto.imagens:
+                continue
+            primeira_imagem = produto.imagens[0]
+            media_url = url_for("uploaded_file", filename=primeira_imagem.filename)
+            carousel_media.append(
+                {
+                    "url": media_url,
+                    "type": "image",
+                    "produto_id": produto.id,
+                    "alt": produto.nome,
+                    "name": produto.nome,
+                    "preco": produto.preco_loja,
+                }
+            )
+    except Exception:
+        carousel_media = []
+
+    return render_template(
+        "loja/index.html",
+        produtos=produtos,
+        pagination=pagination,
+        catalogo_total=catalogo_total,
+        carousel_media=carousel_media,
+        config_loja=config,
+        termo_busca=termo,
+        montadoras_com_veiculos=dict(sorted(montadoras_com_veiculos.items())),
+        categorias_disponiveis=categorias_disponiveis,
+        filtro_montadora=montadora,
+        filtro_veiculo=veiculo,
+        filtro_grupo=grupo,
+        per_page=per_page,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+    )
+
+
+@main_bp.route("/loja/produto/<int:id>")
+@login_required
+def loja_produto(id):
+    """Detalhe do produto em loja, com todas as aplicações e sugestões compatíveis."""
+    produto = (
+        db.session.query(Produto)
+        .options(
+            _selectinload_relationship(Produto.aplicacoes),
+            _selectinload_relationship(Produto.imagens),
+            _selectinload_relationship(Produto.similares),
+        )
+        .filter_by(id=id)
+        .one_or_none()
+    )
+    if not produto or not produto.ativo_loja:
+        flash("Este item não está disponível na loja no momento.", "warning")
+        return redirect(url_for("main.loja"))
+
+    aplicacoes_agrupadas = collections.defaultdict(list)
+    for aplicacao in sorted(
+        _relation_list(produto.aplicacoes),
+        key=lambda app: (
+            (app.montadora or "").strip(),
+            (app.veiculo or "").strip(),
+            (app.ano or "").strip(),
+            (app.motor or "").strip(),
+        ),
+    ):
+        montadora_chave = aplicacao.montadora or "Sem montadora"
+        aplicacoes_agrupadas[montadora_chave].append(aplicacao)
+
+    ids_ja_relacionados = {p.id for p in _relation_list(produto.similares)} | {produto.id}
+    ignored_rows = (
+        db.session.query(SugestaoIgnorada.sugestao_id)
+        .filter(SugestaoIgnorada.produto_id == produto.id)
+        .all()
+    )
+    ignored_ids = {r[0] for r in ignored_rows} if ignored_rows else set()
+
+    query_sugestoes = Produto.query.filter(Produto.id.notin_(ids_ja_relacionados), Produto.ativo_loja.is_(True))
+    if ignored_ids:
+        query_sugestoes = query_sugestoes.filter(Produto.id.notin_(ignored_ids))
+    if produto.grupo:
+        query_sugestoes = query_sugestoes.filter(Produto.grupo == produto.grupo)
+
+    candidatos = (
+        query_sugestoes
+        .options(
+            _selectinload_relationship(Produto.aplicacoes),
+            _selectinload_relationship(Produto.imagens),
+        )
+        .limit(80)
+        .all()
+    )
+
+    sugestoes_similares_ranked = {}
+    for candidato in candidatos:
+        score = _score_related_product_relationship(produto, candidato)
+        if score > 0:
+            sugestoes_similares_ranked[candidato.id] = {"produto": candidato, "score": score}
+
+    sugestoes_similares = [
+        item["produto"]
+        for item in sorted(
+            sugestoes_similares_ranked.values(),
+            key=lambda item: (-item["score"], _normalize_for_search(item["produto"].codigo or "")),
+        )[:4]
+    ]
+
+    return render_template(
+        "loja/produto.html",
+        produto=produto,
+        aplicacoes_agrupadas=dict(sorted(aplicacoes_agrupadas.items(), key=lambda item: item[0].casefold())),
+        sugestoes_similares=sugestoes_similares,
     )
 
 
@@ -414,6 +673,7 @@ def buscar():
     page = request.args.get("page", 1, type=int)
     termo = request.args.get("termo", "")
     codigo_produto = request.args.get("codigo_produto", "")
+    marca = request.args.get("marca", "")
     montadora = request.args.get("montadora", "")
     aplicacao_termo = request.args.get("aplicacao", "")
     grupo = request.args.get("grupo", "")
@@ -440,18 +700,23 @@ def buscar():
         termo, codigo_produto, montadora, aplicacao_termo, grupo, medidas,
         largura=largura, altura=altura, comprimento=comprimento,
         diametro_externo=diametro_externo, diametro_interno=diametro_interno,
-        elo=elo, estrias_internas=estrias_internas, estrias_externas=estrias_externas
+        elo=elo, estrias_internas=estrias_internas, estrias_externas=estrias_externas,
+        marca=marca,
     )
-    query = query.options(
-        _selectinload_relationship(Produto.aplicacoes),
-        _selectinload_relationship(Produto.imagens),
-        _selectinload_relationship(Produto.similares),
-    )
+    # A lista de resultados exibe apenas campos básicos. Carregar todas as
+    # relações para milhares de produtos adiciona consultas e dados que não
+    # são usados; aplicações só precisam ser antecipadas para o agrupamento.
+    if montadora or aplicacao_termo:
+        query = query.options(_selectinload_relationship(Produto.aplicacoes))
 
     # Define a coluna de ordenação
     order_column = Produto.codigo
-    if sort_by == "nome":
+    if sort_by in {"nome", "descricao"}:
         order_column = Produto.nome
+    elif sort_by == "grupo":
+        order_column = Produto.grupo
+    elif sort_by == "fornecedor":
+        order_column = Produto.fornecedor
 
     # Aplica a direção da ordenação
     if sort_dir == "desc":
@@ -760,7 +1025,8 @@ def detalhe_peca(id):
             _selectinload_relationship(Produto.aplicacoes),
             _selectinload_relationship(Produto.imagens),
         )
-        .get(id)
+        .filter_by(id=id)
+        .one_or_none()
     )
     if not produto:
         flash("Produto não encontrado.", "danger")
@@ -1069,6 +1335,88 @@ def adicionar_peca():
     return render_template("adicionar_peca.html", **datalists)
 
 
+@admin_bp.route("/loja/ativar-produto", methods=["POST"])
+@login_required
+def ativar_produto_loja():
+    """Ativa um produto na loja interna com preço e estoque básicos."""
+    if not current_user.is_authenticated or not getattr(current_user, "is_admin", False):
+        flash("Acesso restrito a administradores.", "danger")
+        return redirect(url_for("main.index"))
+
+    produto_id = request.form.get("produto_id", type=int)
+    if not produto_id:
+        flash("Produto não informado para ativar na loja.", "danger")
+        return redirect(url_for("main.index"))
+
+    produto = Produto.query.get_or_404(produto_id)
+    produto.ativo_loja = True
+    if produto.preco_loja is None:
+        produto.preco_loja = 0.0
+    if produto.estoque_loja is None:
+        produto.estoque_loja = 0
+
+    db.session.commit()
+    flash(f'Produto "{produto.nome}" ativado na loja com sucesso.', "success")
+    return redirect(request.referrer or url_for("main.detalhe_peca", id=produto.id))
+
+
+@admin_bp.route("/loja/desativar-produto", methods=["POST"])
+@login_required
+def desativar_produto_loja():
+    """Remove um produto da loja interna sem excluir o cadastro do catálogo."""
+    if not current_user.is_authenticated or not getattr(current_user, "is_admin", False):
+        flash("Acesso restrito a administradores.", "danger")
+        return redirect(url_for("main.index"))
+
+    produto_id = request.form.get("produto_id", type=int)
+    if not produto_id:
+        flash("Produto não informado para remover da loja.", "danger")
+        return redirect(url_for("main.index"))
+
+    produto = Produto.query.get_or_404(produto_id)
+    produto.ativo_loja = False
+    db.session.commit()
+    flash(f'Produto "{produto.nome}" removido da loja com sucesso.', "success")
+    return redirect(request.referrer or url_for("main.detalhe_peca", id=produto.id))
+
+
+@admin_bp.route("/loja/ativar-em-lote", methods=["POST"])
+@login_required
+def ativar_produtos_loja_em_lote():
+    """Ativa vários produtos na loja interna em uma única operação."""
+    if not current_user.is_authenticated or not getattr(current_user, "is_admin", False):
+        flash("Acesso restrito a administradores.", "danger")
+        return redirect(url_for("main.index"))
+
+    produto_ids = request.form.getlist("produto_ids")
+    ids_validos = []
+    for valor in produto_ids:
+        try:
+            ids_validos.append(int(valor))
+        except (TypeError, ValueError):
+            continue
+
+    if not ids_validos:
+        flash("Selecione pelo menos um produto para adicionar à loja.", "warning")
+        return redirect(request.referrer or url_for("main.index"))
+
+    produtos = Produto.query.filter(Produto.id.in_(ids_validos)).all()
+    if not produtos:
+        flash("Nenhum produto válido foi encontrado para ativar na loja.", "warning")
+        return redirect(request.referrer or url_for("main.index"))
+
+    for produto in produtos:
+        produto.ativo_loja = True
+        if produto.preco_loja is None:
+            produto.preco_loja = 0.0
+        if produto.estoque_loja is None:
+            produto.estoque_loja = 0
+
+    db.session.commit()
+    flash(f"{len(produtos)} produto(s) ativado(s) na loja com sucesso.", "success")
+    return redirect(request.referrer or url_for("main.index"))
+
+
 @admin_bp.route("/peca/<int:id>/editar", methods=["GET", "POST"])
 def editar_peca(id):
     produto = (
@@ -1134,6 +1482,11 @@ def editar_peca(id):
             produto.conversoes = request.form.get("conversoes", "").strip().upper()
             produto.medidas = medidas_formatadas
             produto.observacoes = request.form.get("observacoes", "").strip().upper()
+            produto.preco_loja = _parse_price_value(request.form.get("preco_loja"))
+            produto.ativo_loja = request.form.get("ativo_loja") == "on"
+            produto.estoque_loja = _parse_int_value(request.form.get("estoque_loja"), default=0)
+            produto.descricao_loja = request.form.get("descricao_loja", "").strip()
+            produto.mercado_livre_url = request.form.get("mercado_livre_url", "").strip() or None
 
             similares_ids = [
                 int(id)
@@ -1246,8 +1599,7 @@ def editar_peca(id):
     )
 
 
-@admin_bp.route("/peca/<int:id>/clonar", methods=["GET"])
-def clonar_peca(id):
+def _clonar_peca_impl(id):
     produto_original = (
         db.session.query(Produto)
         .options(
@@ -1300,6 +1652,30 @@ def clonar_peca(id):
         "success",
     )
     return redirect(url_for("admin.editar_peca", id=novo_produto.id))
+
+
+@admin_bp.route("/peca/<int:id>/clonar", methods=["GET"])
+@login_required
+def clonar_peca(id):
+    if not current_user.is_admin:
+        flash(
+            "Acesso não autorizado. Apenas administradores podem acessar esta área.",
+            "danger",
+        )
+        return redirect(url_for("main.index"))
+    return _clonar_peca_impl(id)
+
+
+@main_bp.route("/peca/<int:id>/clonar", methods=["GET"])
+@login_required
+def clonar_peca_alias(id):
+    if not current_user.is_admin:
+        flash(
+            "Acesso não autorizado. Apenas administradores podem acessar esta área.",
+            "danger",
+        )
+        return redirect(url_for("main.index"))
+    return _clonar_peca_impl(id)
 
 
 @admin_bp.route("/peca/<int:id>/excluir", methods=["POST"])
@@ -1650,6 +2026,7 @@ def mudar_senha_usuario(user_id):
 @admin_bp.route("/configuracoes", methods=["GET", "POST"])
 def configuracoes():
     config = carregar_config_aparencia()
+    loja_config = carregar_config_loja()
 
     if request.method == "POST":
         def form_value(name: str, default: Any) -> Any:
@@ -1718,6 +2095,21 @@ def configuracoes():
             config["results_sidebar_position"] = (
                 sidebar_position if sidebar_position in allowed_sidebar_positions else config.get("results_sidebar_position", "right")
             )
+
+        # Configurações da Loja Interna (arquivo separado do catálogo)
+        loja_config = carregar_config_loja()
+        loja_config["loja_titulo"] = form_value("loja_titulo", loja_config.get("loja_titulo", "Loja Interna")).strip() or "Loja Interna"
+        loja_config["loja_subtitulo"] = form_value("loja_subtitulo", loja_config.get("loja_subtitulo", "Produtos disponíveis para venda dentro do catálogo.")).strip() or "Produtos disponíveis para venda dentro do catálogo."
+        loja_config["loja_banner_cor"] = form_value("loja_banner_cor", loja_config.get("loja_banner_cor", "#0c2c52")).strip() or "#0c2c52"
+        loja_config["loja_destaque_cor"] = form_value("loja_destaque_cor", loja_config.get("loja_destaque_cor", "#ff8c1a")).strip() or "#ff8c1a"
+        loja_config["loja_carrossel_ativo"] = request.form.get("loja_carrossel_ativo") in {"on", "true", "1"}
+        if "loja_itens_por_linha" in request.form:
+            try:
+                itens_por_linha = int(request.form.get("loja_itens_por_linha", 4))
+                loja_config["loja_itens_por_linha"] = max(2, min(6, itens_por_linha))
+            except (ValueError, TypeError):
+                loja_config["loja_itens_por_linha"] = loja_config.get("loja_itens_por_linha", 4)
+        salvar_config_loja(loja_config)
         
         # Pesquisa externa desabilitada permanentemente
         config["pesquisa_externa_ativa"] = False
@@ -1784,7 +2176,7 @@ def configuracoes():
     )
     montadoras = [m[0] for m in montadoras]
 
-    return render_template("configuracoes.html", config=config, montadoras=montadoras)
+    return render_template("configuracoes.html", config=config, config_loja=loja_config, montadoras=montadoras)
 
 
 @admin_bp.route("/configuracoes/restaurar_cores", methods=["POST"])
@@ -1794,7 +2186,6 @@ def restaurar_cores_padrao():
     config["cor_principal"] = "#ff6600"
     config["cor_coluna_conversoes"] = "#fff3cd"
     config["cor_coluna_medidas"] = "#d1ecf1"
-    # Restaura configurações de plano de fundo para o padrão
     config["background_tipo"] = "cor"
     config["background_cor"] = "#ffffff"
     config["background_imagem"] = None
@@ -1809,6 +2200,16 @@ def restaurar_cores_padrao():
     config["results_sidebar_position"] = "right"
     config["tema"] = "padrao"
     salvar_config_aparencia(config)
+
+    loja_config = carregar_config_loja()
+    loja_config["loja_titulo"] = "Loja Interna"
+    loja_config["loja_subtitulo"] = "Produtos disponíveis para venda dentro do catálogo."
+    loja_config["loja_banner_cor"] = "#0c2c52"
+    loja_config["loja_destaque_cor"] = "#ff8c1a"
+    loja_config["loja_carrossel_ativo"] = True
+    loja_config["loja_itens_por_linha"] = 4
+    salvar_config_loja(loja_config)
+
     flash("Cores e configurações de aparência restauradas para o padrão com sucesso!", "success")
     return redirect(url_for("admin.configuracoes"))
 

@@ -26,6 +26,9 @@ Output/
 *.user
 *.swp
 
+# Test output artifacts
+test_output.txt
+
 # Database and uploads (if local)
 data/catalogo.db
 uploads/

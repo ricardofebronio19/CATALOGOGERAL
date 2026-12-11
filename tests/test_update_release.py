@@ -9,7 +9,7 @@ import app as app_module
 
 
 def test_version_and_release_metadata_are_aligned():
-    assert app_module.VERSION == "2.2.8"
+    assert app_module.VERSION == "2.4.0"
 
     version_file = Path(__file__).resolve().parents[1] / "version.json"
     with version_file.open("r", encoding="utf-8") as f:
@@ -18,7 +18,7 @@ def test_version_and_release_metadata_are_aligned():
 
     with Path(__file__).resolve().parents[1].joinpath("update_config.json").open("r", encoding="utf-8") as f:
         update_data = json.load(f)
-    assert update_data["latest_version"] == "2.2.8"
+    assert update_data["latest_version"] == "2.4.0"
 
 
 def test_check_for_updates_detects_a_newer_release(monkeypatch, tmp_path):

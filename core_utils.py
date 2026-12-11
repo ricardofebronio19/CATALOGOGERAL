@@ -136,8 +136,9 @@ def _apply_code_normalization(column):
 
 def _build_search_query(
     termo, codigo_produto, montadora, aplicacao_termo, grupo, medidas,
-    largura=None, altura=None, comprimento=None, diametro_externo=None, 
-    diametro_interno=None, elo=None, estrias_internas=None, estrias_externas=None
+    largura=None, altura=None, comprimento=None, diametro_externo=None,
+    diametro_interno=None, elo=None, estrias_internas=None, estrias_externas=None,
+    marca=None
 ):
     """
     Constrói a query de busca de produtos com base nos filtros fornecidos.
@@ -200,6 +201,9 @@ def _build_search_query(
 
     if grupo:
         query = query.filter(Produto.grupo.ilike(f"%{grupo}%"))
+
+    if marca:
+        query = query.filter(Produto.fornecedor.ilike(f"%{marca}%"))
 
     if medidas:
         query = query.filter(Produto.medidas.ilike(f"%{medidas}%"))

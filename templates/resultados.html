@@ -12,17 +12,6 @@
             <h1>Resultados da Busca</h1>
             <p class="results-subtitle">Exibindo {{ pagination.items|length }} de <strong>{{ pagination.total }}</strong> resultados{% if termo %} para "<strong>{{ termo }}</strong>"{% endif %}.</p>
         </div>
-        <form action="{{ url_for('main.buscar') }}" method="GET" class="results-search-bar">
-            <div class="results-search-inline">
-                <button type="submit" class="button">Pesquisar</button>
-                <input type="search" name="termo" placeholder="Buscar por código, descrição ou aplicação..." value="{{ termo }}">
-            </div>
-            {% for key, value in search_args.items() %}
-                {% if key not in ['termo', 'page', 'selected_id'] %}
-                    <input type="hidden" name="{{ key }}" value="{{ value }}">
-                {% endif %}
-            {% endfor %}
-        </form>
     </header>
 
     <div class="search-results-page">
@@ -56,10 +45,10 @@
                             <thead>
                                 <tr>
                                     <th class="favorite-col"></th>
-                                    <th>Código</th>
-                                    <th style="width: 40%;">Descrição</th>
-                                    <th>Grupo</th>
-                                    <th>Fornecedor</th>
+                                    <th class="sortable-column" data-sort-key="codigo">Código <span class="sort-indicator">↕</span></th>
+                                    <th class="sortable-column" data-sort-key="nome" style="width: 40%;">Descrição <span class="sort-indicator">↕</span></th>
+                                    <th class="sortable-column" data-sort-key="grupo">Grupo <span class="sort-indicator">↕</span></th>
+                                    <th class="sortable-column" data-sort-key="fornecedor">Fornecedor <span class="sort-indicator">↕</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -93,16 +82,6 @@
                         </div>
 
                         {% if selected_produto %}
-                            <div class="detail-product-row">
-                                <span class="detail-product-code">{{ selected_produto.codigo }}</span>
-                                {% if current_user.is_authenticated %}
-                                    <form method="POST" action="{{ url_for('main.adicionar_ao_carrinho') }}" class="detail-add-form detail-add-form--inline">
-                                        <input type="hidden" name="produto_id" value="{{ selected_produto.id }}">
-                                        <input type="hidden" name="quantidade" value="1">
-                                        <button type="submit" class="button button-accent detail-cart-button" aria-label="Adicionar ao carrinho" title="Adicionar ao carrinho">🛒</button>
-                                    </form>
-                                {% endif %}
-                            </div>
                             <div class="detail-image-box">
                                 <img src="{% if selected_produto.imagens %}{{ url_for('uploaded_file', filename=selected_produto.imagens[0].filename) }}{% else %}https://via.placeholder.com/360x260/eee/aaa?text=Sem+Imagem{% endif %}" alt="Imagem do produto" class="detail-image" id="resultsProductImage" style="cursor: zoom-in;">
                             </div>
@@ -490,6 +469,46 @@ function selectByOffset(offset) {
     });
 }
 
+function setupResultsTableSorting() {
+    const table = document.querySelector('.results-table');
+    if (!table) return;
+
+    const headers = Array.from(table.querySelectorAll('th[data-sort-key]'));
+    if (!headers.length) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const activeKey = params.get('sort_by') || 'codigo';
+    const activeDir = params.get('sort_dir') || 'asc';
+
+    function updateSortIndicators() {
+        headers.forEach(function(header) {
+            const indicator = header.querySelector('.sort-indicator');
+            if (!indicator) return;
+
+            const key = header.dataset.sortKey;
+            const active = key === activeKey;
+            indicator.textContent = active ? (activeDir === 'asc' ? '↑' : '↓') : '↕';
+            header.classList.toggle('sorted', active);
+        });
+    }
+
+    headers.forEach(function(header) {
+        header.style.cursor = 'pointer';
+        header.addEventListener('click', function() {
+            const key = this.dataset.sortKey;
+            if (!key) return;
+
+            const nextDir = (activeKey === key && activeDir === 'asc') ? 'desc' : 'asc';
+            params.set('sort_by', key);
+            params.set('sort_dir', nextDir);
+            params.set('page', '1');
+            window.location.search = params.toString();
+        });
+    });
+
+    updateSortIndicators();
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const rowsBeforeScrollInput = document.getElementById('resultsRowsBeforeScroll');
     if (rowsBeforeScrollInput) {
@@ -498,6 +517,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     updateResultsTableScrollHeight();
+    setupResultsTableSorting();
 
     document.querySelectorAll('.results-row').forEach(function(row) {
         row.addEventListener('click', function() {

@@ -1,0 +1,569 @@
+{% extends "base.html" %}
+
+{% block title %}{{ config_loja.loja_titulo|default('Loja Interna') }}{% endblock %}
+
+{% block content %}
+<div class="loja-page-shell">
+    <section class="loja-hero" style="background: linear-gradient(135deg, {{ config_loja.loja_banner_cor|default('#0c2c52') }}, rgba(12, 44, 82, 0.78));">
+        <div class="loja-hero-inner">
+            <div>
+                <span class="loja-badge">Catálogo de peças</span>
+                <h1>{{ config_loja.loja_titulo|default('Loja Interna') }}</h1>
+                <p>{{ config_loja.loja_subtitulo|default('Produtos disponíveis para venda dentro do catálogo.') }}</p>
+            </div>
+            <div class="loja-hero-actions">
+                <a href="{{ url_for('main.index') }}" class="button button-secondary">Voltar ao catálogo</a>
+            </div>
+        </div>
+    </section>
+
+    <div class="loja-layout">
+        <aside class="loja-sidebar">
+            <h3>Filtros da loja</h3>
+            <form method="get" action="{{ url_for('main.loja') }}" class="loja-filter-form">
+                <div class="loja-filter-group">
+                    <label for="loja-termo">Buscar</label>
+                    <input id="loja-termo" type="search" name="termo" value="{{ termo_busca|default('') }}" placeholder="Nome, código, peça...">
+                </div>
+
+                <div class="loja-filter-group">
+                    <label for="loja-montadora">Montadora</label>
+                    <select id="loja-montadora" name="montadora">
+                        <option value="">Todas</option>
+                        {% for montadora in montadoras_com_veiculos.keys() | sort %}
+                            <option value="{{ montadora }}" {% if filtro_montadora == montadora %}selected{% endif %}>{{ montadora }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="loja-filter-group">
+                    <label for="loja-veiculo">Veículo</label>
+                    <select id="loja-veiculo" name="veiculo">
+                        <option value="">Todos</option>
+                        {% for montadora, veiculos in montadoras_com_veiculos.items() %}
+                            {% for veiculo in veiculos|sort %}
+                                <option value="{{ veiculo }}" data-montadora="{{ montadora }}" {% if filtro_veiculo == veiculo and (not filtro_montadora or filtro_montadora == montadora) %}selected{% endif %}>{{ veiculo }}</option>
+                            {% endfor %}
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="loja-filter-group">
+                    <label for="loja-grupo">Categoria / linha</label>
+                    <select id="loja-grupo" name="grupo">
+                        <option value="">Todas</option>
+                        {% for categoria in categorias_disponiveis %}
+                            <option value="{{ categoria }}" {% if filtro_grupo == categoria %}selected{% endif %}>{{ categoria }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="loja-filter-grid">
+                    <div class="loja-filter-group">
+                        <label for="loja-sort-by">Ordenar por</label>
+                        <select id="loja-sort-by" name="sort_by">
+                            <option value="nome" {% if sort_by == 'nome' %}selected{% endif %}>Nome</option>
+                            <option value="preco" {% if sort_by == 'preco' %}selected{% endif %}>Preço</option>
+                            <option value="codigo" {% if sort_by == 'codigo' %}selected{% endif %}>Código</option>
+                        </select>
+                    </div>
+
+                    <div class="loja-filter-group">
+                        <label for="loja-sort-dir">Ordem</label>
+                        <select id="loja-sort-dir" name="sort_dir">
+                            <option value="asc" {% if sort_dir == 'asc' %}selected{% endif %}>Crescente</option>
+                            <option value="desc" {% if sort_dir == 'desc' %}selected{% endif %}>Decrescente</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="loja-filter-grid">
+                    <div class="loja-filter-group">
+                        <label for="loja-preco-min">Preço mín.</label>
+                        <input id="loja-preco-min" type="number" step="0.01" min="0" name="preco_min" value="{{ request.args.get('preco_min', '') }}" placeholder="0,00">
+                    </div>
+                    <div class="loja-filter-group">
+                        <label for="loja-preco-max">Preço máx.</label>
+                        <input id="loja-preco-max" type="number" step="0.01" min="0" name="preco_max" value="{{ request.args.get('preco_max', '') }}" placeholder="500,00">
+                    </div>
+                </div>
+
+                <div class="loja-filter-group">
+                    <label for="loja-per-page">Itens por página</label>
+                    <select id="loja-per-page" name="per_page">
+                        <option value="12" {% if per_page == 12 %}selected{% endif %}>12</option>
+                        <option value="24" {% if per_page == 24 %}selected{% endif %}>24</option>
+                        <option value="48" {% if per_page == 48 %}selected{% endif %}>48</option>
+                        <option value="96" {% if per_page == 96 %}selected{% endif %}>96</option>
+                    </select>
+                </div>
+
+                <div class="loja-filter-actions">
+                    <button type="submit" class="button button-primary">Aplicar</button>
+                    <a href="{{ url_for('main.loja') }}" class="button button-secondary">Limpar</a>
+                </div>
+            </form>
+        </aside>
+
+        <div class="loja-content">
+                    {% if config_loja.loja_carrossel_ativo and carousel_media %}
+                    <div id="loja-recent-items-carousel" class="homepage-carousel loja-carousel" aria-label="Produtos em destaque da loja">
+                        <div class="carousel-slides">
+                            {% for item in carousel_media %}
+                                <a href="{{ url_for('main.loja_produto', id=item.produto_id) }}" class="carousel-slide{% if loop.index0 == 0 %} active{% endif %}" aria-hidden="{% if loop.index0 == 0 %}false{% else %}true{% endif %}">
+                                    <div class="carousel-media">
+                                        <img src="{{ item.url }}" alt="{{ item.alt | e }}" loading="lazy">
+                                    </div>
+                                    <div class="carousel-caption">
+                                        <div>
+                                            <strong>{{ item.alt }}</strong>
+                                            {% if item.preco is not none %}
+                                                <span>R$ {{ '%.2f'|format(item.preco or 0.0) }}</span>
+                                            {% endif %}
+                                        </div>
+                                        <span>Ver produto</span>
+                                    </div>
+                                </a>
+                            {% endfor %}
+                        </div>
+                        <button class="carousel-prev" aria-label="Anterior">‹</button>
+                        <button class="carousel-next" aria-label="Próximo">›</button>
+                        <div class="carousel-indicators">
+                            {% for item in carousel_media %}
+                                <button class="carousel-indicator{% if loop.index0 == 0 %} active{% endif %}" data-index="{{ loop.index0 }}" aria-label="Ir para item {{ loop.index }}"></button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if produtos %}
+                        <div class="loja-products-grid" style="--loja-items-per-row: {{ config_loja.loja_itens_por_linha|default(4) }};">
+                            {% for produto in produtos %}
+                                <article class="loja-product-card">
+                                    <div class="loja-image-wrap">
+                                        {% if produto.imagens %}
+                                            <img src="{{ url_for('uploaded_file', filename=produto.imagens[0].filename) }}" alt="{{ produto.nome }}" loading="lazy">
+                                        {% else %}
+                                            <div class="loja-no-image">Sem imagem</div>
+                                        {% endif %}
+                                        {% if produto.estoque_loja > 0 %}
+                                            <span class="loja-stock badge-available">{{ produto.estoque_loja }} em estoque</span>
+                                        {% else %}
+                                            <span class="loja-stock badge-empty">Sem estoque</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="loja-product-body">
+                                        <div class="loja-product-brand-row">
+                                            <span class="loja-product-brand">{{ produto.fornecedor or 'Fornecedor não informado' }}</span>
+                                        </div>
+                                        <h3>{{ produto.nome }}</h3>
+                                        <div class="loja-product-price">R$ {{ '%.2f'|format(produto.preco_loja or 0.0) }}</div>
+                                        <p>
+                                            {{ (produto.descricao_loja or 'Produto disponível para venda.')[:120] }}{% if (produto.descricao_loja or '')|length > 120 %}...{% endif %}
+                                        </p>
+                                        <div class="loja-product-actions">
+                                            <a href="{{ url_for('main.loja_produto', id=produto.id) }}" class="button button-primary">Ver detalhes</a>
+                                            {% if produto.mercado_livre_url %}
+                                                <a href="{{ produto.mercado_livre_url }}" target="_blank" rel="noopener" class="button button-secondary">Mercado Livre</a>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </article>
+                            {% endfor %}
+                        </div>
+
+                        {% if pagination and pagination.pages > 1 %}
+                        <nav class="loja-pagination" aria-label="Paginação da loja">
+                            {% if pagination.has_prev %}
+                                <a class="button button-secondary" href="{{ url_for('main.loja', page=pagination.prev_num, termo=termo_busca, montadora=filtro_montadora, veiculo=filtro_veiculo, grupo=filtro_grupo, per_page=per_page, sort_by=sort_by, sort_dir=sort_dir, preco_min=request.args.get('preco_min', ''), preco_max=request.args.get('preco_max', '')) }}">Anterior</a>
+                            {% endif %}
+                            <span>Página {{ pagination.page }} de {{ pagination.pages }}</span>
+                            {% if pagination.has_next %}
+                                <a class="button button-secondary" href="{{ url_for('main.loja', page=pagination.next_num, termo=termo_busca, montadora=filtro_montadora, veiculo=filtro_veiculo, grupo=filtro_grupo, per_page=per_page, sort_by=sort_by, sort_dir=sort_dir, preco_min=request.args.get('preco_min', ''), preco_max=request.args.get('preco_max', '')) }}">Próxima</a>
+                            {% endif %}
+                        </nav>
+                        {% endif %}
+                    {% else %}
+                        <div class="card empty-store-card">
+                            <h3>{% if termo_busca %}Nenhum produto encontrado na loja para "{{ termo_busca }}".{% else %}Nenhum produto disponível na loja no momento.{% endif %}</h3>
+                            <p>Ative itens com preço e disponibilidade para que apareçam aqui.</p>
+                        </div>
+                    {% endif %}
+        </div>
+            </div>
+</div>
+
+{% if current_user.is_authenticated %}
+<div id="lojaProductSearchModal" class="loja-product-search-modal" aria-hidden="true">
+    <div class="loja-product-search-backdrop" data-close="true"></div>
+    <div class="loja-product-search-dialog" role="dialog" aria-modal="true" aria-labelledby="lojaSearchTitle">
+        <div class="loja-product-search-header">
+            <div>
+                <p class="loja-product-search-kicker">Catálogo</p>
+                <h3 id="lojaSearchTitle">Adicionar itens à loja</h3>
+            </div>
+            <button type="button" class="loja-product-search-close" id="closeLojaProductSearch" aria-label="Fechar pesquisa">×</button>
+        </div>
+
+        <div class="loja-product-search-toolbar">
+            <input type="search" id="lojaProductSearchInput" placeholder="Buscar por nome, código, fornecedor, grupo..." aria-label="Buscar itens do catálogo">
+            <button type="button" id="selectAllCatalogProducts" class="button button-secondary">Selecionar todos</button>
+        </div>
+
+        <div class="loja-product-search-list-wrapper">
+            <form id="lojaProductBulkForm" method="POST" action="{{ url_for('admin.ativar_produtos_loja_em_lote') }}">
+                {% if csrf_token is defined %}
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% endif %}
+                <div class="loja-product-search-list" id="lojaProductSearchList">
+                    {% for produto in catalogo_total %}
+                        <label class="loja-product-search-item {% if produto.ativo_loja %}is-store-enabled{% endif %}" data-search-text="{{ (produto.nome ~ ' ' ~ (produto.codigo or '') ~ ' ' ~ (produto.fornecedor or '') ~ ' ' ~ (produto.grupo or ''))|lower }}">
+                            <div class="loja-product-search-main">
+                                <input type="checkbox" name="produto_ids" value="{{ produto.id }}" {% if produto.ativo_loja %}checked{% endif %}>
+                                <div class="loja-product-search-thumb">
+                                    {% if produto.imagens %}
+                                        <img src="{{ url_for('uploaded_file', filename=produto.imagens[0].filename) }}" alt="{{ produto.nome }}" loading="lazy">
+                                    {% else %}
+                                        <span>Sem imagem</span>
+                                    {% endif %}
+                                </div>
+                                <div class="loja-product-search-meta">
+                                    <strong>{{ produto.nome }}</strong>
+                                    <span>{{ produto.codigo or 'Sem código' }} · {{ produto.fornecedor or 'Fornecedor não informado' }}</span>
+                                    <small>{% if produto.ativo_loja %}Já na loja{% else %}Disponível para ativar{% endif %}</small>
+                                </div>
+                            </div>
+                            {% if produto.ativo_loja %}
+                                <span class="loja-product-search-status active">Ativo</span>
+                            {% else %}
+                                <span class="loja-product-search-status inactive">Inativo</span>
+                            {% endif %}
+                        </label>
+                    {% endfor %}
+                </div>
+                <div class="loja-product-search-footer">
+                    <button type="button" class="button button-secondary" id="clearLojaProductSelection">Limpar seleção</button>
+                    <button type="submit" class="button button-primary">Adicionar itens selecionados</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+    {{ super() }}
+    <script>
+        const lojaProductSearchModal = document.getElementById('lojaProductSearchModal');
+        const openLojaProductSearchButton = document.getElementById('openLojaProductSearch');
+        const closeLojaProductSearchButton = document.getElementById('closeLojaProductSearch');
+        const lojaProductSearchInput = document.getElementById('lojaProductSearchInput');
+        const lojaProductSearchList = document.getElementById('lojaProductSearchList');
+        const selectAllCatalogProducts = document.getElementById('selectAllCatalogProducts');
+        const clearLojaProductSelection = document.getElementById('clearLojaProductSelection');
+
+        function toggleLojaSearchModal(show) {
+            if (!lojaProductSearchModal) return;
+            lojaProductSearchModal.classList.toggle('is-open', show);
+            lojaProductSearchModal.setAttribute('aria-hidden', String(!show));
+            document.body.classList.toggle('loja-modal-open', show);
+            if (show) {
+                setTimeout(() => lojaProductSearchInput && lojaProductSearchInput.focus(), 50);
+            }
+        }
+
+        if (openLojaProductSearchButton) {
+            openLojaProductSearchButton.addEventListener('click', function () {
+                toggleLojaSearchModal(true);
+            });
+        }
+
+        if (closeLojaProductSearchButton) {
+            closeLojaProductSearchButton.addEventListener('click', function () {
+                toggleLojaSearchModal(false);
+            });
+        }
+
+        if (lojaProductSearchModal) {
+            lojaProductSearchModal.addEventListener('click', function (event) {
+                if (event.target && event.target.dataset && event.target.dataset.close === 'true') {
+                    toggleLojaSearchModal(false);
+                }
+            });
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && lojaProductSearchModal.classList.contains('is-open')) {
+                    toggleLojaSearchModal(false);
+                }
+            });
+        }
+
+        function filterLojaProductSearch() {
+            if (!lojaProductSearchInput || !lojaProductSearchList) return;
+            const query = lojaProductSearchInput.value.trim().toLowerCase();
+            const items = lojaProductSearchList.querySelectorAll('.loja-product-search-item');
+            items.forEach(function (item) {
+                const haystack = (item.dataset.searchText || '').toLowerCase();
+                const visible = !query || haystack.includes(query);
+                item.style.display = visible ? '' : 'none';
+            });
+        }
+
+        if (lojaProductSearchInput) {
+            lojaProductSearchInput.addEventListener('input', filterLojaProductSearch);
+        }
+
+        if (selectAllCatalogProducts) {
+            selectAllCatalogProducts.addEventListener('click', function () {
+                const inputs = lojaProductSearchList.querySelectorAll('input[name="produto_ids"]');
+                const allChecked = Array.from(inputs).every(input => input.checked);
+                inputs.forEach(function (input) {
+                    input.checked = !allChecked;
+                });
+            });
+        }
+
+        if (clearLojaProductSelection) {
+            clearLojaProductSelection.addEventListener('click', function () {
+                const inputs = lojaProductSearchList.querySelectorAll('input[name="produto_ids"]');
+                inputs.forEach(function (input) {
+                    input.checked = false;
+                });
+            });
+        }
+    </script>
+    <style>
+        .loja-toolbar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 1rem;
+        }
+
+        .loja-product-search-modal {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1200;
+        }
+
+        .loja-product-search-modal.is-open {
+            display: flex;
+        }
+
+        .loja-product-search-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+        }
+
+        .loja-product-search-dialog {
+            position: relative;
+            width: min(960px, calc(100vw - 32px));
+            max-height: 82vh;
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 24px 80px rgba(15, 23, 42, 0.22);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .loja-product-search-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid #eef2f7;
+            background: linear-gradient(135deg, #0c2c52, #1b5fa4);
+            color: #fff;
+        }
+
+        .loja-product-search-kicker {
+            margin: 0 0 0.15rem;
+            font-size: 0.7rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            opacity: 0.85;
+        }
+
+        .loja-product-search-header h3 {
+            margin: 0;
+            font-size: 1.2rem;
+        }
+
+        .loja-product-search-close {
+            border: none;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.14);
+            color: #fff;
+            width: 36px;
+            height: 36px;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .loja-product-search-toolbar {
+            display: flex;
+            gap: 0.75rem;
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid #eef2f7;
+            background: #f8fafc;
+        }
+
+        .loja-product-search-toolbar input {
+            flex: 1;
+            min-width: 0;
+            border: 1px solid #d7e1ee;
+            border-radius: 10px;
+            padding: 0.8rem 0.9rem;
+            font-size: 0.98rem;
+        }
+
+        .loja-product-search-list-wrapper {
+            padding: 1rem 1.25rem 1.25rem;
+            overflow: auto;
+        }
+
+        .loja-product-search-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            max-height: 58vh;
+            overflow: auto;
+            padding-right: 0.25rem;
+        }
+
+        .loja-product-search-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.75rem 0.85rem;
+            border: 1px solid #e4ebf4;
+            border-radius: 12px;
+            background: #fff;
+            cursor: pointer;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+        }
+
+        .loja-product-search-item:hover {
+            border-color: #a5c0ff;
+            box-shadow: 0 8px 22px rgba(58, 109, 216, 0.09);
+            transform: translateY(-1px);
+        }
+
+        .loja-product-search-main {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .loja-product-search-main input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+            accent-color: #0d6efd;
+        }
+
+        .loja-product-search-thumb {
+            width: 52px;
+            height: 52px;
+            border-radius: 10px;
+            background: #eef3fb;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            flex-shrink: 0;
+            color: #4a5f7d;
+            font-size: 0.62rem;
+            text-transform: uppercase;
+        }
+
+        .loja-product-search-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .loja-product-search-meta {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .loja-product-search-meta strong {
+            font-size: 0.95rem;
+            color: #16263d;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .loja-product-search-meta span,
+        .loja-product-search-meta small {
+            color: #53657d;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .loja-product-search-status {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 80px;
+            padding: 0.35rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .loja-product-search-status.active {
+            background: #e7f9ee;
+            color: #1f8a4c;
+        }
+
+        .loja-product-search-status.inactive {
+            background: #fff4e5;
+            color: #c7790b;
+        }
+
+        .loja-product-search-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.75rem;
+            padding: 1rem 1.25rem 1.25rem;
+            border-top: 1px solid #eef2f7;
+            background: #fff;
+        }
+
+        body.loja-modal-open {
+            overflow: hidden;
+        }
+
+        @media (max-width: 700px) {
+            .loja-product-search-toolbar {
+                flex-direction: column;
+            }
+
+            .loja-product-search-item {
+                align-items: flex-start;
+            }
+
+            .loja-product-search-footer {
+                flex-direction: column-reverse;
+            }
+
+            .loja-product-search-footer .button {
+                width: 100%;
+            }
+        }
+    </style>
+{% endblock %}
