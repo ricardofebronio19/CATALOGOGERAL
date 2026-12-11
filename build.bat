@@ -12,13 +12,19 @@ setlocal
 
 :: --- Configurações do Projeto ---
 set APP_NAME=CatalogoDePecas
-:: Determina a versão do app (não redefine se já existe)
+:: Determina a versão do app (prioriza APP_VERSION, depois version.json, depois git tags, depois fallback)
 if "%APP_VERSION%"=="" (
-    for /f "usebackq delims=" %%i in (`git describe --tags --abbrev^=0 2^>nul`) do set APP_VERSION=%%i
+    if exist "version.json" (
+        for /f "usebackq delims=" %%i in (`python -c "import json; print(json.load(open('version.json', encoding='utf-8')).get('version', ''))" 2^>nul`) do set "APP_VERSION=%%i"
+    )
 )
 if "%APP_VERSION%"=="" (
-    set APP_VERSION=2.4.0
+    for /f "usebackq delims=" %%i in (`git describe --tags --abbrev^=0 2^>nul`) do set "APP_VERSION=%%i"
 )
+if "%APP_VERSION%"=="" (
+    set "APP_VERSION=2.4.0"
+)
+set "APP_VERSION=%APP_VERSION:v=%"
 set ENTRY_SCRIPT=run.py
 set ICON_FILE=static\favicon.ico
 set INNO_SCRIPT=instalador.iss
@@ -28,15 +34,13 @@ set INNO_SCRIPT=instalador.iss
 :: Para habilitar, execute: set CREATE_INSTALLER=1 && build.bat
 set "CREATE_INSTALLER=%CREATE_INSTALLER%"
 set "SKIP_INNO=1"
-:: Respeita a variável de ambiente INNO_COMPILER se já definida; caso contrário, definimos um caminho padrão
+
+:: Usa o compilador CLI do Inno Setup (ISCC.exe), que é o caminho suportado pelo script.
 if "%INNO_COMPILER%"=="" (
-    set "INNO_COMPILER="
+    set "INNO_COMPILER=C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 )
+
 if "%CREATE_INSTALLER%"=="1" (
-    if "%INNO_COMPILER%"=="" (
-        :: Se o usuário pediu instalador e não passou INNO_COMPILER, usamos o local padrão
-        set "INNO_COMPILER=C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-    )
     if exist "%INNO_COMPILER%" (
         set "SKIP_INNO=0"
     ) else (
@@ -58,6 +62,8 @@ if exist "build" rmdir /s /q "build"
 if exist "dist" rmdir /s /q "dist"
 if exist "Output" rmdir /s /q "Output"
 if exist "run.spec" del "run.spec"
+if not exist "build" mkdir "build"
+if not exist "build\CatalogoDePecas" mkdir "build\CatalogoDePecas"
 echo      Limpeza concluida.
 echo.
 
@@ -213,4 +219,6 @@ if "%SKIP_INNO%"=="1" (
 
 :end
 popd
-pause
+if "%AUTOMATED_BUILD%"=="" (
+    pause
+)
